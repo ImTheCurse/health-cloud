@@ -59,7 +59,7 @@ services:
   prefect:
     # Pinned to the version uv.lock gives the worker. An unpinned tag would
     # run Prefect's own database migrations unattended on the next pull.
-    image: prefecthq/prefect:3.8.7-python3.12
+    image: prefecthq/prefect:3.8.8-python3.12
     container_name: health-cloud-prefect
     restart: unless-stopped
     depends_on:
@@ -81,7 +81,7 @@ services:
       retries: 12
 
   prefect-services:
-    image: prefecthq/prefect:3.8.7-python3.12
+    image: prefecthq/prefect:3.8.8-python3.12
     container_name: health-cloud-prefect-services
     restart: unless-stopped
     depends_on:
