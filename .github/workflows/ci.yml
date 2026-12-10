@@ -49,6 +49,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
       NATS_URL: nats://localhost:4222
       PREFECT_API_URL: http://localhost:4200/api
+      FETCHER_CONCURRENCY: "3"
       SQL_ECHO: "false"
       GOOGLE_CLIENT_ID: ci-client-id
       GOOGLE_CLIENT_SECRET: ci-client-secret

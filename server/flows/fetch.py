@@ -8,8 +8,9 @@ Two properties are worth stating because everything else follows from them.
 
 **The queue is the input, not the trigger.** A run takes no parameters. The
 receiver's trigger is a doorbell that carries no data, so a lost trigger costs
-latency and a duplicated one costs nothing -- a work-queue stream hands each
+latency and a duplicated one costs little -- a work-queue stream hands each
 message to exactly one consumer, so overlapping runs cannot double-process.
+How many may overlap is capped by ``FETCHER_CONCURRENCY``; see ``deploy()``.
 
 **The ack comes last.** A message is acknowledged only after its upsert has
 committed, which is what makes at-least-once mean something. If anything fails,
@@ -54,7 +55,7 @@ from server.queue.consumer import NotificationConsumer
 from server.queue.error import DrainAborted
 
 
-@task
+@task(cache_result_in_memory=False)
 async def fetch_pointer(payload: dict[str, Any]) -> str:
     """Fetch everything one change pointer describes.
 
@@ -246,17 +247,30 @@ def deploy() -> None:
     service turns into runs. ``concurrency_limit=1`` keeps a slow run from
     overlapping the next hour's, which would double the requests against
     Google's rate limit.
+
+    Every run is its own Python process, and the receiver asks for a fetcher run
+    on every delivery, so a burst of webhooks would otherwise start a crowd of
+    them. The fetcher's ``concurrency_limit`` caps how many drain at once; runs
+    beyond it wait for a slot rather than being cancelled, so whatever they would
+    have drained is drained later. ``limit`` caps the whole process two above
+    that, keeping a slot each for a backfill and a rollup however many fetchers
+    are waiting.
     """
+    fetchers = get_settings().fetcher_concurrency
     # to_deployment returns a coroutine only when called from async code; here
     # it is synchronous, which its signature cannot express.
     serve(
-        fetch_notifications.to_deployment(name=FETCHER_DEPLOYMENT_NAME),  # type: ignore[arg-type]
+        fetch_notifications.to_deployment(  # type: ignore[arg-type]
+            name=FETCHER_DEPLOYMENT_NAME,
+            concurrency_limit=fetchers,
+        ),
         rollup_heart_rate.to_deployment(name=ROLLUP_DEPLOYMENT_NAME),  # type: ignore[arg-type]
         backfill_recent.to_deployment(  # type: ignore[arg-type]
             name=BACKFILL_DEPLOYMENT_NAME,
             cron=BACKFILL_SCHEDULE,
             concurrency_limit=1,
         ),
+        limit=fetchers + 2,
     )
 
 

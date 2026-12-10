@@ -3,6 +3,13 @@ services:
     image: postgres:17.11-alpine
     container_name: health-cloud-postgres
     restart: unless-stopped
+    # Limits on every service: see Operations, "Resource limits".
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.5
+    # Sized to stay well inside the memory limit: shared_buffers about a quarter
+    # of it, and few enough connections that each one's working memory fits.
+    command: ["postgres", "-c", "shared_buffers=192MB", "-c", "max_connections=50"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-healthcloud}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-healthcloud}
@@ -21,6 +28,9 @@ services:
     image: nats:2.15.0-alpine
     container_name: health-cloud-nats
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
     # -js enables JetStream; without it NATS is at-most-once and persists
     # nothing, so a notification published with no consumer attached is gone.
     # -sd is the store directory the file-backed stream lives in.
@@ -44,6 +54,10 @@ services:
     image: postgres:17.11-alpine
     container_name: health-cloud-prefect-db
     restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=50"]
     environment:
       POSTGRES_USER: prefect
       POSTGRES_PASSWORD: prefect
@@ -62,6 +76,9 @@ services:
     image: prefecthq/prefect:3.8.8-python3.12
     container_name: health-cloud-prefect
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
     depends_on:
       prefect-postgres:
         condition: service_healthy
@@ -84,6 +101,9 @@ services:
     image: prefecthq/prefect:3.8.8-python3.12
     container_name: health-cloud-prefect-services
     restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 0.5
     depends_on:
       prefect:
         condition: service_healthy
@@ -103,6 +123,9 @@ services:
     image: ghcr.io/imthecurse/health-cloud-api:${APP_VERSION:-dev}
     container_name: health-cloud-api
     restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1
     # Required by deploy/healthcheck.sh: a hung process can only be stopped
     # from inside the container when it is not PID 1.
     init: true
@@ -140,6 +163,13 @@ services:
     image: ghcr.io/imthecurse/health-cloud-worker:${APP_VERSION:-dev}
     container_name: health-cloud-worker
     restart: unless-stopped
+    # Every flow run is its own Python process inside this container, so this is
+    # the ceiling for all of them together. pids_limit counts threads as well as
+    # processes; it stops a runaway, it does not size normal work.
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 2
+    pids_limit: 128
     init: true
     env_file: .env
     environment: *app-environment
@@ -170,6 +200,9 @@ services:
     image: ghcr.io/imthecurse/health-cloud-client:${APP_VERSION:-dev}
     container_name: health-cloud-client
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
     init: true
     environment:
       # Where the browser reaches the API. Served to it as /config.js.

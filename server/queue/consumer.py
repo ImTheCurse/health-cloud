@@ -180,6 +180,10 @@ class NotificationConsumer:
             await message.term()
             return False
 
+        # ack_wait counts from the batch's delivery, not from this message's turn.
+        # Restarting it here keeps a message that waited behind the rest of its
+        # batch from being redelivered, and fetched twice, while it waits.
+        await message.in_progress()
         try:
             await handle(payload)
         except DrainAborted:

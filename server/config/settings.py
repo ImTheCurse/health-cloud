@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     #: to it over HTTP rather than importing `prefect`, which would pull ~50
     #: packages it never serves a request with.
     prefect_api_url: str
+    #: How many fetcher runs may drain the queue at once. Runs beyond this wait
+    #: in Prefect until a slot frees, so a burst of webhooks becomes a queue of
+    #: runs rather than a crowd of processes.
+    fetcher_concurrency: int
 
     # --- Session cookie ---
     session_ttl_minutes: int

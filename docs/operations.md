@@ -70,6 +70,42 @@ here. Settled 2026-11-24.
 - **The API's probe is liveness, not readiness.** Restarting the API during a
   Postgres outage fixes nothing and only adds restarts.
 
+### Resource limits
+
+Every service in `docker-compose.yml` has a memory and CPU limit, so one
+runaway container is killed and restarted by `restart: unless-stopped` instead of
+freezing the host. The server has 7.6 GiB; the limits add up to about 5.4 GiB,
+leaving the rest for the host's other services.
+
+| Service | Memory | CPUs | Other |
+| --- | --- | --- | --- |
+| `worker` | 2g | 2 | `pids_limit: 128` |
+| `api` | 1g | 1 | |
+| `postgres` | 768m | 1.5 | `shared_buffers=192MB`, `max_connections=50` |
+| `prefect` | 512m | 1 | |
+| `prefect-postgres` | 384m | 1 | `shared_buffers=96MB`, `max_connections=50` |
+| `prefect-services` | 384m | 0.5 | |
+| `nats` | 256m | 0.5 | |
+| `client` | 128m | 0.5 | |
+
+- **`memswap_limit` equals `mem_limit`**, so a container gets no swap. Swapping
+  is what turns one container's overrun into a frozen machine.
+- **The worker's 2g covers every flow run**, because each run is a process
+  inside that container. How many run at once is set in the code, not here: see
+  [Orchestration](orchestration.md) on `FETCHER_CONCURRENCY`.
+- **`pids_limit` counts threads too.** Each flow run uses about ten and the
+  `serve()` process about sixteen, so 128 leaves room for the runs the worker
+  allows. Reaching it makes thread creation fail and the run crash, and the
+  message is redelivered; it is a guard against a runaway, not a size.
+- **The API has 1g** because it runs three uvicorn workers, and a day view
+  decrypts raw samples.
+- **If the worker is killed at its limit with concurrency already low**, one run
+  is doing too much, and the run needs fixing rather than a larger limit.
+
+`FETCHER_CONCURRENCY` is a required setting, read by both the API and the
+worker, so the server's `.env` needs it before a release that introduces it is
+pulled.
+
 ### Images and updates
 
 - **Published to GHCR by CI** once the test jobs pass, `linux/amd64` only. A

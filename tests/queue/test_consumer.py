@@ -42,7 +42,19 @@ async def test_the_ack_comes_after_the_work():
 
     await consumer_over([[message]]).drain_queue(_succeeds(journal))
 
-    assert journal == ["handled", "ack"]
+    assert journal == ["in_progress", "handled", "ack"]
+
+
+async def test_each_message_restarts_its_ack_wait_before_its_work():
+    """ack_wait counts from when the batch was delivered, so the last message of
+    a batch handled one at a time would otherwise be redelivered while it waits
+    its turn, and fetched twice."""
+    journal = []
+    first, second = FakeMessage(a_pointer(), journal), FakeMessage(a_pointer(), journal)
+
+    await consumer_over([[first, second]]).drain_queue(_succeeds(journal))
+
+    assert journal == ["in_progress", "handled", "ack", "in_progress", "handled", "ack"]
 
 
 async def test_a_failed_message_is_not_acknowledged():

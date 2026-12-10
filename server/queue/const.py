@@ -30,8 +30,10 @@ CONNECT_TIMEOUT_SECONDS: Final = 10.0
 CONSUMER_NAME: Final = "fetcher"
 
 #: Messages pulled per request. A run keeps pulling until the stream is empty, so
-#: this bounds one round trip rather than one run.
-FETCH_BATCH_SIZE: Final = 50
+#: this bounds one round trip rather than one run. Small, because a batch is
+#: handled one message at a time and every message in it is held by this run
+#: until its turn comes.
+FETCH_BATCH_SIZE: Final = 10
 
 #: How long the broker waits for an ack before assuming the consumer died and
 #: redelivering. Comfortably longer than a token refresh plus a paginated fetch

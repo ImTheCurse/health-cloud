@@ -25,6 +25,9 @@ class FakeMessage:
         self.acked = True
         self.journal.append("ack")
 
+    async def in_progress(self) -> None:
+        self.journal.append("in_progress")
+
     async def term(self) -> None:
         self.termed = True
         self.journal.append("term")

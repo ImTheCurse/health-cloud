@@ -121,16 +121,37 @@ attempts, and a queue of a hundred notifications would be burned through in minu
 and then dropped for good. Stopping costs one attempt on one message.
 
 **The flow is a pull consumer.** There is no `prefect-nats` integration; it does
-not exist on PyPI. The flow drains a durable JetStream consumer — batches of 50
+not exist on PyPI. The flow drains a durable JetStream consumer — batches of 10
 until the stream is empty, `ack_wait` 60s, `max_deliver` 5 — and acknowledges each
 message **only after its upsert has committed**, which is what makes at-least-once
-mean something. A bridge process that subscribed and called `run_deployment` per
+mean something. Before handling each message the consumer calls `in_progress()`,
+which restarts that message's `ack_wait`: the timer counts from the batch's
+delivery, so without it a message waiting behind the rest of its batch is
+redelivered and fetched twice. A bridge process that subscribed and called `run_deployment` per
 message was rejected: it acknowledges before the work is durable, so a failed flow
 loses the message, and it adds a third process with a second state machine.
 
 Draining rather than handling one batch is what lets a single run catch up after an
 outage instead of needing one trigger per stranded message. Overlapping runs are
-safe: a work-queue stream hands each message to exactly one consumer.
+correct, since a work-queue stream hands each message to exactly one consumer,
+but they are not free.
+
+**Fetcher runs are capped at `FETCHER_CONCURRENCY`, and the rest wait.** The
+receiver asks for a run on every delivery, and every run is its own Python
+process with its own interpreter, Google client and database connections. When
+Google flushes a backlog of retries, hundreds of deliveries arrive within
+seconds; uncapped, that became several drains at once on the same queue, enough
+to exhaust the host's memory. The fetcher deployment's `concurrency_limit` comes
+from `FETCHER_CONCURRENCY` (3 in `.env.example`), and its collision strategy is
+Prefect's default, *enqueue*: a run over the cap waits for a slot rather than
+being cancelled, so it drains whatever is left when it gets one, and a message
+published as an earlier run finished is still picked up. A burst therefore
+becomes a queue of waiting runs, most of which find the stream empty and end
+within seconds. The worker's `serve()` limit is `FETCHER_CONCURRENCY + 2`, so a
+backlog of fetchers cannot take the slots the hourly backfill and the rollups
+need. The fetch task sets `cache_result_in_memory=False`, so a long drain does
+not keep every message's result for the run's lifetime. Container limits are in
+[Operations](operations.md#resource-limits).
 
 **Prefect run logs show fetch progress.** Each task logs its data type,
 UPSERT/DELETE operation, number of intervals and hashed user handle when it
