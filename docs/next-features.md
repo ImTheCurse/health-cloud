@@ -7,33 +7,22 @@ each item needs its own go-ahead.
 
 ## Order
 
-| # | Feature | Kind | Can start |
-| --- | --- | --- | --- |
-| 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | Now |
-| 2 | [Long-run warning](#2-long-run-warning) | Rule | Now |
-| 3 | [Next-morning recovery](#3-next-morning-recovery) | Model | At about 90 nights |
-| 4 | [Expected heart rate for a run](#4-expected-heart-rate-for-a-run) | Model | At about 40 runs |
-| 5 | [Heart-rate drift in long runs](#5-heart-rate-drift-in-long-runs) | Calculation | Now, for runs over 45 minutes |
-| 6 | [Unusual-morning alert](#6-unusual-morning-alert) | Model | At about 60 nights |
-| 7 | [Race-time estimate](#7-race-time-estimate) | Model | After a few hard efforts or races |
-| 8 | [Suggestion for tomorrow's run](#8-suggestion-for-tomorrows-run) | Rules over 2, 3 and 6 | After those work |
+Features 3, 4, 7 and 8 are the goal. Features 1, 2 and 5 are small calculations
+that come first, because the models and the suggestion use them.
+
+| Priority | # | Feature | Kind | Can start |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | Now |
+| 1 | 2 | [Long-run warning](#2-long-run-warning) | Rule | Now |
+| 1 | 5 | [Heart-rate drift in long runs](#5-heart-rate-drift-in-long-runs) | Calculation | Now, for runs over 45 minutes |
+| 2 | 4 | [Expected heart rate for a run](#4-expected-heart-rate-for-a-run) | Model | At about 40 runs |
+| 2 | 3 | [Next-morning recovery](#3-next-morning-recovery) | Model | At about 90 nights |
+| 3 | 7 | [Race-time estimate](#7-race-time-estimate) | Model | After a few hard efforts or races |
+| 4 | 8 | [Suggestion for tomorrow's run](#8-suggestion-for-tomorrows-run) | Rules over 2, 3 and 4, sent as a notification | After those work |
 
 Three of these are not machine learning, on purpose: where a formula answers the
 question, a model only adds error. The night and run counts are judgement, not
 figures from the research.
-
-## What there is to work with
-
-Counted in the local database on 2026-12-17, which holds data up to 2026-11-25:
-
-- **58 nights** of HRV, sleep temperature and breathing rate, and 64 days of
-  resting heart rate.
-- **22 runs from Fitbit**, with average heart rate, pace and zone times, and 25
-  from Apple Health, with distance and pace only. The same run can appear in
-  both, so runs must be matched by time before they are counted.
-- **Heart rate carries on after a run:** a median of 27 samples in the first
-  minute, across the 30 of the latest 40 runs that had heart rate at all.
-- **Two runs with elevation gain and splits.** Hills are mostly unknown.
 
 One person's data is small. Every choice below follows from that: few inputs,
 simple models, and nothing shown until it beats a plain guess.
@@ -135,7 +124,7 @@ people's workouts; tens of runs need something far smaller.
 | --- | --- |
 | Average pace | The main driver of effort |
 | Duration | Heart rate creeps up in longer runs (feature 5) |
-| Elevation gain per km | Hills raise effort at the same pace. Known for only two runs so far |
+| Elevation gain per km | Hills raise effort at the same pace. Known only for runs recorded with GPS |
 | Temperature and humidity | Heat raises heart rate at the same pace [5]. Not collected yet |
 | That morning's resting heart rate | Accounts for the day's starting point |
 
@@ -156,24 +145,6 @@ performance model cut the prediction error from 6.45% to 5.16% [6].
 rate is still rising, and runs with large changes of pace. Heat also causes
 drift, so show the temperature beside it once it is collected.
 
-## 6. Unusual-morning alert
-
-**What it predicts.** That a morning is out of the ordinary, which can come
-before an illness or follow too much training.
-
-**Why build it.** Training hard while getting ill costs far more than a missed
-day. Studies of wearables found resting heart rate and skin temperature rising
-around illness [7]. A fever model using skin temperature, heart rate and sleep
-caught half of the cases with a 0.8% false-alarm rate [8].
-
-**Model.** Distance from the personal normal across resting heart rate, HRV, skin
-temperature and breathing rate, against the previous 30 to 60 nights. It needs no
-examples of being ill, which matters because there are hardly any. Combining the
-four beats an alert on each: one odd reading is common, several at once are not.
-
-**Limits.** It says "unusual", never "ill". Alcohol, travel and a hot bedroom
-look the same. It is not medical advice.
-
 ## 7. Race-time estimate
 
 **What it predicts.** A finish time for 5 km up to a marathon.
@@ -193,7 +164,8 @@ they are fine-grained enough for 400 m.
 
 ## 8. Suggestion for tomorrow's run
 
-**What it gives.** Rest, easy, or hard is fine, with the reason.
+**What it gives.** Rest, easy, or hard is fine, with the reason, as a
+notification the evening before, once the day's runs are in.
 
 **Why build it.** It turns the rest into a decision. Adjusting training to daily
 HRV gave a small improvement in VO₂ max in one pooled analysis [10]. Another
@@ -204,12 +176,25 @@ found no significant gain in performance, though fewer people failed to improve
 nothing records that. Rules can also explain themselves: "easy: HRV below your
 normal range, and 18 km yesterday".
 
+**Inputs.** The long-run warning (2), the forecast for the next morning (3) and
+how far the latest runs sat above or below their expected heart rate (4).
+
+**Notifications.** The same push channel as the alerts on token expiry in step 11
+of the build order, so it is built once. One notification a day at most, and none
+when the answer is "as planned".
+
 ## Turned down for now
 
 - **An injury-prediction model.** The best-known study reached an AUC of 0.72
   (0.5 is a coin toss) with seven years of logs from a whole team [12]. One
   runner has too few injuries to learn from. The long-run warning uses the same
   kind of evidence without training anything.
+- **An unusual-morning alert:** distance from the personal normal across resting
+  heart rate, HRV, skin temperature and breathing rate. Studies found resting heart
+  rate and skin temperature rising around illness [7], and a fever model caught
+  half of the cases with a 0.8% false-alarm rate [8]. Left out because checking its
+  alerts depends on keeping a note of every illness, and features 3 and 4 already
+  show a tired or ill day in their own way.
 - **Neural networks** for any of the above, until there are years of data.
 - **A single readiness score.** It hides which measurement moved.
 
@@ -235,10 +220,10 @@ entered by hand:
 | Data | Needed by | How |
 | --- | --- | --- |
 | Effort, soreness and stress, 1–10 | 3, 8 | One tap each day. Soreness and stress were among the top predictors of perceived recovery [4] |
-| Injury or illness, with dates | 2, 6 | A note on the day. The only way to check whether the warnings were right |
+| Injury or illness, with dates | 2, 8 | A note on the day. The only way to check whether the warnings were right |
 | Temperature and humidity at each run | 4, 5 | A weather service. Needs a location, which is private: decide how coarse it can be |
 | Race results | 7 | Entered by hand |
-| GPS and elevation | 4, 7 | Record runs with GPS on; only two have it |
+| GPS and elevation | 4, 7 | Start runs in the Google Health app, which records GPS. Strava's data export holds older runs with GPS |
 
 ## Sources
 
