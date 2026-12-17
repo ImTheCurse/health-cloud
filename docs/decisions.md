@@ -41,7 +41,8 @@ user, rather than assuming.
 
 - **Expected values from an ML model** drawn on the charts, and a **recovery
   check** of training load against next-morning HRV. See
-  [Charting](charting.md#deferred)
+  [Charting](charting.md#deferred) and
+  [Next features](next-features.md)
 - **A secret manager** for `DATA_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY` and
   `SESSION_SECRET`, so a stolen disk or a compromised host no longer yields the
   keys — the threats [encryption at rest](encryption.md) leaves out of scope.

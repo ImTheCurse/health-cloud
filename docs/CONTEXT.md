@@ -88,6 +88,7 @@ and the reasoning is what stops a settled question being reopened by accident.
 | [Operations](operations.md) | Registering a subscriber, changing the public URL, deploying, or touching the containers and images |
 | [Decisions: open, deferred, rejected](decisions.md) | Before proposing anything — it records what is undecided and what was already turned down |
 | [Charting](charting.md) | Touching `client/`: a chart, a control, a colour, or how data is fetched and cached |
+| [Next features](next-features.md) | Choosing what to build after the build order, or starting heart-rate recovery or any ML model |
 | [Skills](skills.md) | Choosing or adding an agent skill, or when a skill's advice seems to contradict a decision here |
 
 ## Build order
