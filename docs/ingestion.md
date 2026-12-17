@@ -126,6 +126,14 @@ A type with no known field is fetched **unfiltered and narrowed locally**. A gue
 would be worse: a wrong field name is a 400, and a wrong-but-valid one silently
 filters on something else.
 
+**The filter is written in whole seconds, rounded outwards.** Google notifies a
+weigh-in as a window one microsecond long (`…38.670117Z` to `…38.670118Z`).
+Cutting both ends to the second gives an empty range, which Google answers with a
+400, so the filter's start is rounded down and its end up. The points that come
+back are still narrowed to the exact window, so another reading in the same
+second is neither stored nor, on a DELETE, tombstoned. Weigh-in times are
+returned to the microsecond, so the notified one always matches.
+
 **A point that covers a span is kept when the span overlaps the window**, not only
 when it starts inside it, so a session is never dropped for having begun before the
 window named in its notification. A point with only a start, such as a sample, is

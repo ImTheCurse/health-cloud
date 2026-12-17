@@ -7,10 +7,12 @@ failed.
 """
 
 import pytest
+from nats.errors import ConnectionClosedError
+from nats.errors import TimeoutError as NatsTimeoutError
 
 from server.queue.consumer import NotificationConsumer
 from server.queue.error import DrainAborted, QueueError
-from tests.queue.fakes import FakeMessage, FakeSubscription
+from tests.queue.fakes import FakeClient, FakeMessage, FakeSubscription
 
 
 def a_pointer(data_type="steps"):
@@ -110,6 +112,65 @@ async def test_an_empty_stream_is_not_a_failure():
     report = await consumer_over([]).drain_queue(_succeeds([]))
 
     assert (report.handled, report.failed) == (0, 0)
+
+
+@pytest.mark.parametrize("empty", [NatsTimeoutError, TimeoutError])
+async def test_either_timeout_from_an_empty_pull_ends_the_drain(empty):
+    """nats-py raises the builtin error, not its own subclass, when the deadline
+    passes between its two requests. Letting it escape marks a run that finished
+    its work as timed out."""
+    journal = []
+    message = FakeMessage(a_pointer(), journal)
+    consumer = consumer_over([])
+    consumer._subscription = FakeSubscription([[message]], empty=empty)
+    consumer._client = FakeClient(connected=True)
+
+    report = await consumer.drain_queue(_succeeds(journal))
+
+    assert (report.handled, report.failed) == (1, 0)
+
+
+@pytest.mark.parametrize("empty", [NatsTimeoutError, TimeoutError])
+async def test_a_pull_that_times_out_without_a_connection_is_a_failure(empty):
+    """Nothing arrived because nothing could, which says nothing about whether
+    the stream is empty."""
+    consumer = consumer_over([])
+    consumer._subscription = FakeSubscription([], empty=empty)
+    consumer._client = FakeClient(connected=False)
+
+    with pytest.raises(QueueError, match="connection"):
+        await consumer.drain_queue(_succeeds([]))
+
+
+async def test_any_other_pull_error_is_not_mistaken_for_an_empty_stream():
+    consumer = consumer_over([])
+    consumer._subscription = FakeSubscription([], empty=ConnectionClosedError)
+
+    with pytest.raises(ConnectionClosedError):
+        await consumer.drain_queue(_succeeds([]))
+
+
+async def test_a_timeout_while_handling_a_message_is_a_logged_failure(logs):
+    """Only the pull may read a timeout as "empty". A fetch that timed out did not
+    happen, so it is reported and its message stays queued."""
+    journal = []
+    slow, next_one = (FakeMessage(a_pointer(), journal) for _ in range(2))
+
+    async def handle(payload):
+        if "timed out" not in journal:
+            journal.append("timed out")
+            raise TimeoutError
+
+    report = await consumer_over([[slow, next_one]]).drain_queue(handle)
+
+    assert (report.handled, report.failed) == (1, 1)
+    assert not slow.acked and not slow.termed
+    assert next_one.acked
+    assert any(
+        record.record["level"].name == "ERROR"
+        and "TimeoutError" in record.record["message"]
+        for record in logs
+    )
 
 
 async def test_one_failure_does_not_stop_the_rest_of_the_batch():

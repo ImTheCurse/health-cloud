@@ -335,6 +335,41 @@ def test_a_point_outside_the_window_is_not_written(captured_upserts):
     assert rows == []
 
 
+def weigh_in(moment: str, record_id: str) -> dict:
+    point = sample_point(record_id=record_id)
+    point["weight"]["sampleTime"]["physicalTime"] = moment
+    return point
+
+
+@pytest.mark.parametrize("operation", ["UPSERT", "DELETE"])
+def test_a_weigh_in_notified_to_the_microsecond_touches_only_itself(
+    captured_upserts, operation
+):
+    """The filter can only ask Google for the whole second. Another reading in
+    that second is not what the notification named, so it is neither stored nor,
+    on a DELETE, tombstoned."""
+    transport = FakeTransport(
+        [
+            page(
+                [
+                    weigh_in("2026-01-02T08:48:38.900000Z", "neighbour"),
+                    weigh_in("2026-01-02T08:48:38.670117Z", "notified"),
+                ]
+            )
+        ]
+    )
+    fetcher, _, _ = fetcher_over(transport)
+    window = an_interval("2026-01-02T08:48:38.670117Z", "2026-01-02T08:48:38.670118Z")
+
+    [result] = fetcher.fetch_pointer(a_user(), a_pointer("weight", operation, [window]))
+
+    assert (result.written, result.skipped) == (1, 1)
+    rows, _ = captured_upserts
+    [row] = rows
+    assert row.start_ts == dt.datetime(2026, 1, 2, 8, 48, 38, 670117, tzinfo=dt.UTC)
+    assert (row.deleted_at is not None) == (operation == "DELETE")
+
+
 def test_a_session_that_began_before_the_window_is_written(captured_upserts):
     """A notification can name a window that starts partway through a session,
     as a workout's mid-session updates do. The session overlaps the window, so it

@@ -39,14 +39,29 @@ class FakeSubscription:
     An empty pull raises ``TimeoutError`` in ``nats-py``, which is how a drain
     discovers it is finished, so the fake has to do the same -- returning an empty
     list instead would let the consumer pass a test it would fail against NATS.
+
+    ``empty`` is the error an empty pull raises. ``nats-py`` raises its own
+    ``TimeoutError`` or the builtin one, depending on where its deadline falls.
     """
 
-    def __init__(self, batches: list[list[FakeMessage]]) -> None:
+    def __init__(
+        self,
+        batches: list[list[FakeMessage]],
+        empty: type[Exception] = NatsTimeoutError,
+    ) -> None:
         self._batches = list(batches)
+        self._empty = empty
         self.fetches = 0
 
     async def fetch(self, batch: int, timeout: float) -> list[FakeMessage]:
         self.fetches += 1
         if not self._batches:
-            raise NatsTimeoutError
+            raise self._empty
         return self._batches.pop(0)
+
+
+class FakeClient:
+    """Only whether the connection to the broker is up."""
+
+    def __init__(self, connected: bool) -> None:
+        self.is_connected = connected

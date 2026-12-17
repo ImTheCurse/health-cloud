@@ -356,14 +356,26 @@ def _time_filter(data_type: str, start: dt.datetime, end: dt.datetime) -> str | 
     A type with no known field is fetched unfiltered. A guess would be worse than
     none: a wrong field name is a 400, and a wrong-but-valid field silently filters
     on something else.
+
+    The filter is written in whole seconds, so the end is rounded up and the
+    start down: it always covers the window. Google notifies a weigh-in as a
+    window one microsecond long, and cutting both ends would make that an empty
+    range, which is a 400. The caller narrows the answer to the exact window.
     """
     field = FILTER_FIELDS.get(data_type)
     if field is None:
         return None
     return (
         f'{data_type}.{field} >= "{_rfc3339(start)}" '
-        f'AND {data_type}.{field} < "{_rfc3339(end)}"'
+        f'AND {data_type}.{field} < "{_rfc3339(_next_whole_second(end))}"'
     )
+
+
+def _next_whole_second(moment: dt.datetime) -> dt.datetime:
+    """``moment`` itself if it is a whole second, otherwise the second after."""
+    if moment.microsecond == 0:
+        return moment
+    return moment.replace(microsecond=0) + dt.timedelta(seconds=1)
 
 
 def _rfc3339(moment: dt.datetime) -> str:

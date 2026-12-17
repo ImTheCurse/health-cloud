@@ -131,6 +131,14 @@ redelivered and fetched twice. A bridge process that subscribed and called `run_
 message was rejected: it acknowledges before the work is durable, so a failed flow
 loses the message, and it adds a third process with a second state machine.
 
+**Only a timed-out pull means "empty".** `nats-py` raises its own `TimeoutError`
+or the builtin one when a pull finds nothing, depending on where its deadline
+falls, and the consumer ends the drain on either. Letting the builtin one escape
+would make Prefect mark a run that finished its work as *TimedOut*. A pull that
+times out while the connection is down raises `QueueError` and fails the run, and
+a timeout while handling a message is logged as that message's failure and leaves
+it queued.
+
 Draining rather than handling one batch is what lets a single run catch up after an
 outage instead of needing one trigger per stranded message. Overlapping runs are
 correct, since a work-queue stream hands each message to exactly one consumer,
@@ -274,6 +282,17 @@ limit of 300 requests a minute per user. A run makes roughly 30 to 60 requests,
 and heart-rate alone pages through about 40,000 points. The deployment's
 `concurrency_limit=1` keeps a slow run from overlapping the next hour's for the
 same reason. A full run measured 2 min 20 s on 2026-11-25.
+
+**A dead run gives its slot back.** Prefect lends a run its concurrency slot on a
+lease that the run renews while it is alive. `prefect-services` frees the slot of
+a lease that has not been renewed for five minutes. Prefect keeps leases in
+memory by default, which cannot work here: the `prefect` container writes them
+and `prefect-services` is a different process that would never see them, so one
+killed backfill would hold the only slot forever and every later run would queue
+behind it. Both containers therefore use Prefect's filesystem lease storage on
+the shared `prefect_leases` volume, which also keeps the leases of running flows
+across a restart of `prefect`. The dead run itself is still shown as *Running*;
+it no longer blocks anything.
 
 **One task per type**, using the same strategy as `backfill run`
 (`server/health/backfill.py`): a day at a time for a type Google filters, one

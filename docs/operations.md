@@ -54,6 +54,10 @@ here. Settled 2026-11-24.
   wildcard, so certificate transparency logs do not list it.
 - **Ports are bound to `127.0.0.1`.** cloudflared runs on the host and reaches
   them there; nothing else needs to.
+- **`prefect` and `prefect-services` share the `prefect_leases` volume**, which
+  holds one small file per concurrency slot in use. Without it, a run that dies
+  keeps its slot for good. See
+  [Orchestration](orchestration.md#the-scheduled-backfill).
 - **Third-party images are pinned to exact versions**, and upgraded on purpose.
   Only the app's own images follow a moving tag.
 - **A hung container restarts itself.** Docker restarts a process that exits

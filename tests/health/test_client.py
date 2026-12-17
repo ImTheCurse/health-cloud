@@ -123,6 +123,41 @@ def test_a_sample_type_filters_on_the_sample_time():
     )
 
 
+def filter_for(start, end, data_type="weight"):
+    """The filter sent to Google for the window ``[start, end)``."""
+    transport = FakeTransport([page([])])
+    # list_data_points is a generator: calling it runs none of its code, it only
+    # returns a paused generator. Each value asked for runs it to its next yield,
+    # and it requests a page only when it needs one. list() asks until nothing is
+    # left, which is what makes the request happen. Without it, the transport
+    # would have recorded nothing. The points themselves are not needed here.
+    list(
+        client_for(transport).list_data_points(
+            access_token="token", data_type=data_type, start=start, end=end
+        )
+    )
+    return transport.requests[0]["params"]["filter"]
+
+
+def test_a_window_inside_one_second_still_asks_for_that_second():
+    """Google notifies a weigh-in as a window one microsecond long. The filter is
+    written in whole seconds, so cutting both ends would ask for an empty range,
+    which Google answers with a 400."""
+    start = dt.datetime(2026, 1, 2, 8, 48, 38, 670117, tzinfo=dt.UTC)
+
+    assert filter_for(start, start + dt.timedelta(microseconds=1)) == (
+        'weight.sample_time.physical_time >= "2026-01-02T08:48:38Z" '
+        'AND weight.sample_time.physical_time < "2026-01-02T08:48:39Z"'
+    )
+
+
+def test_the_filter_never_ends_before_the_window_does():
+    start = dt.datetime(2026, 1, 2, 23, 59, 58, tzinfo=dt.UTC)
+    end = dt.datetime(2026, 1, 2, 23, 59, 59, 500000, tzinfo=dt.UTC)
+
+    assert '< "2026-01-03T00:00:00Z"' in filter_for(start, end, "steps")
+
+
 def test_an_unseeded_type_is_fetched_without_a_filter():
     """A guessed field name would be worse than none: wrong-but-valid silently
     narrows on the wrong thing, and we would never know."""

@@ -86,6 +86,12 @@ services:
       PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://prefect:prefect@prefect-postgres:5432/prefect
       PREFECT_API_URL: http://127.0.0.1:4200/api
       PREFECT_SERVER_API_HOST: 0.0.0.0
+      # Slot leases go to disk, not memory: this container writes them and
+      # prefect-services frees the ones a dead run stopped renewing, so both
+      # must see the same files.
+      PREFECT_SERVER_CONCURRENCY_LEASE_STORAGE: &lease-storage prefect.server.concurrency.lease_storage.filesystem
+    volumes:
+      - &lease-volume prefect_leases:/root/.prefect/concurrency_leases
     command: ["prefect", "server", "start", "--no-services"]
     ports:
       # Localhost only, like NATS: the server has no authentication and its API
@@ -110,6 +116,9 @@ services:
     environment:
       PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://prefect:prefect@prefect-postgres:5432/prefect
       PREFECT_API_URL: http://prefect:4200/api
+      PREFECT_SERVER_CONCURRENCY_LEASE_STORAGE: *lease-storage
+    volumes:
+      - *lease-volume
     command: ["prefect", "server", "services", "start"]
 
   # --- The app. Each service is built locally (`docker compose up --build`)
@@ -226,3 +235,4 @@ volumes:
   postgres_data:
   nats_data:
   prefect_db:
+  prefect_leases:

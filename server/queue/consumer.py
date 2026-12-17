@@ -18,7 +18,6 @@ import nats
 from loguru import logger
 from nats.aio.client import Client
 from nats.aio.msg import Msg
-from nats.errors import TimeoutError as NatsTimeoutError
 from nats.js import JetStreamContext
 from nats.js.api import AckPolicy, ConsumerConfig
 
@@ -208,6 +207,12 @@ class NotificationConsumer:
             return await subscription.fetch(
                 batch=self._batch_size, timeout=self._pull_timeout
             )
-        except NatsTimeoutError:
+        except TimeoutError as error:
+            # nats-py's own TimeoutError is a subclass of the builtin, and an
+            # empty pull raises either one, depending on where its deadline falls.
+            if self._client is not None and not self._client.is_connected:
+                raise QueueError(
+                    "lost the connection to NATS while pulling messages"
+                ) from error
             # An empty pull is how a drain discovers it is finished, not a fault.
             return []
