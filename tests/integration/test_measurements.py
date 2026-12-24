@@ -148,3 +148,13 @@ def test_platforms_keep_only_those_sources(session):
     found = read(session, platforms=("FITBIT",))
 
     assert [m.value_numeric for m in found] == [Decimal(70)]
+
+
+def test_a_start_window_is_half_open_within_the_day(session):
+    """Every sample here starts at 09:00 on its own day."""
+    nine = dt.datetime(2026, 9, 20, 9, tzinfo=dt.UTC)
+    upsert_many(session, [heart_rate("a", nine.date(), 70)])
+    minute = dt.timedelta(minutes=1)
+
+    assert len(read(session, starting_in=(nine, nine + minute))) == 1
+    assert read(session, starting_in=(nine - minute, nine)) == []

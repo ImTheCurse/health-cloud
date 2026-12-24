@@ -2,8 +2,8 @@
 
 Part of the [health-cloud design context](CONTEXT.md). What to build after the
 current build order: heart-rate recovery after exercise, then models that
-analyse running and predict the next day. Nothing here is built or scheduled;
-each item needs its own go-ahead.
+analyse running and predict the next day. Feature 1 is built; nothing else here
+is built or scheduled, and each item needs its own go-ahead.
 
 ## Order
 
@@ -12,7 +12,7 @@ that come first, because the models and the suggestion use them.
 
 | Priority | # | Feature | Kind | Can start |
 | --- | --- | --- | --- | --- |
-| 1 | 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | Now |
+| 1 | 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | Built |
 | 1 | 2 | [Long-run warning](#2-long-run-warning) | Rule | Now |
 | 1 | 5 | [Heart-rate drift in long runs](#5-heart-rate-drift-in-long-runs) | Calculation | Now, for runs over 45 minutes |
 | 2 | 4 | [Expected heart rate for a run](#4-expected-heart-rate-for-a-run) | Model | At about 40 runs |
@@ -41,20 +41,26 @@ input for models 3 and 4.
 review of running-based sports found the results inconclusive for tracking
 aerobic fitness [2], and the first review asks for better standardisation.
 
-**How to calculate it:**
+**How it is calculated** (`server/aggregation/recovery.py`):
 
-- Start from the moment running stops, not the moment the watch is stopped. Find
-  it from the last minute with running cadence in `steps`.
-- Take the mean heart rate of the last 15 seconds of running, and of the 15
-  seconds around 60 and 120 seconds later. Single wrist readings are noisy.
-- Store the heart rate at the end with the result, and compare only runs that
-  ended at a similar effort. Stopping at 175 bpm gives a bigger fall than
-  stopping at 140.
-- Show "not measured" when there was a cool-down jog or a gap in the samples.
-- Use `FITBIT` runs only.
+- The run stops at its `STOP` event, or at the end of the session when it has no
+  events. Steps cannot time the stop: they arrive in one-minute windows.
+- Steps check that running lasted until then: a minute at 130 steps or more has
+  to hold the stop or end within the minute before it. A run that ended well
+  before its session is not measured.
+- Walking afterwards is allowed. Running on is not: it rules out HRR60, HRR120 or
+  both, by when it happens.
+- The heart rate at the end is the mean of the last 15 seconds, and the later
+  readings are the means of the 15 seconds around 60 and 120 seconds. Each needs
+  at least 3 samples, and one can be missing without losing the other.
+- A run ending below 130 bpm is not measured. Stopping at 175 bpm gives a bigger
+  fall than stopping at 140, so the ending heart rate is returned with the result.
+- Reads keep to the sources every other route reads, so `FITBIT` runs only.
+- **Computed on each read, not stored.** Only the few minutes around each run's
+  end are decrypted, so there is no table to rebuild when data arrives late.
 
-**On the dashboard.** A dot per run on the running charts with a 5-run mean, and
-the recovery curve on a run's own page.
+**On the dashboard.** The Exercise tab's Recovery sub-tab: see
+[Charting](charting.md#recovery).
 
 ## 2. Long-run warning
 

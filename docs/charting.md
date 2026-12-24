@@ -131,7 +131,7 @@ charts render.
 | **Sleep** | sleep sessions and stages, skin temperature, breathing rate per stage |
 | **Breathing & oxygen** | SpO₂, nightly SpO₂, daily breathing rate |
 | **Activity** | steps, distance, floors, activity level, Active Zone Minutes, sedentary periods |
-| **Exercise** | exercise sessions, then the runs among them |
+| **Exercise** | exercise sessions, then the runs among them; heart-rate recovery in a sub-tab |
 | **Food & body** | nutrition, hydration, height, VO₂ max, run VO₂ max |
 
 Runs share the Exercise tab: they are exercise sessions from the same route,
@@ -143,9 +143,9 @@ twice.
 
 ## Controls
 
-The view lives in the query string (`group`, `chart`, `span`, `day`, `from`,
-`bucket`, `res`), so a reload or a shared link lands on the same view. No
-`group` is the home page; no `day` is today.
+The view lives in the query string (`group`, `section`, `chart`, `span`, `day`,
+`from`, `bucket`, `res`), so a reload or a shared link lands on the same view.
+No `group` is the home page; no `day` is today.
 
 - **Span:** Day / Week / Month / 3 months, the last 1, 7, 30 or 90 days **ending
   on the chosen day**, or **Custom**: a From and a To date picker, at most 90
@@ -279,6 +279,27 @@ Then the running charts, on the same tab:
   lighter. Fitter moves dots towards faster pace at the same heart rate.
 - **Intensity by week:** share of each week's running time in each zone, as 100%
   stacked bars; most plans aim for about 80% easy.
+
+#### Recovery
+
+The Exercise tab has two sub-tabs, **Sessions** (everything above) and
+**Recovery**, kept in the URL as `section`.
+
+- **Over a range:** HRR60 and HRR120 as two lines by day, joining the days with a
+  measured run; days without one get no point. Two runs on a day are averaged.
+  Above them, each figure's mean over the last 5 measured runs in the range. The
+  ending heart rate is in the tooltip, and the note says how many runs could be
+  measured.
+- **On a day:** heart rate from one minute before each run stopped to three
+  minutes after, one line per run, with the stop and the two readings marked. A
+  run that could not be measured says why. Below the graph, a display-only scale
+  per measured run rates HRR60: poor to 12 bpm, good 13–24, excellent 25–34,
+  superior from 35. No accepted scale exists: 12 is the clinical cutoff for a low
+  result, 25 the top of the range often quoted as average, and 35 a judgement.
+  HRR120 is not rated, having no usable bands, and neither is a range.
+
+How the figures are calculated is in
+[Next features](next-features.md#1-heart-rate-recovery-after-exercise).
 
 ### Food & body
 

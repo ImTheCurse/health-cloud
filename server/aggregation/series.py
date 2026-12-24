@@ -73,6 +73,7 @@ class MeasurementReader:
         end: dt.date,
         *,
         with_value: bool = False,
+        starting_in: tuple[dt.datetime, dt.datetime] | None = None,
     ) -> list[Measurement]:
         rows = self._repository.measurements(
             table,
@@ -82,6 +83,7 @@ class MeasurementReader:
             end=end,
             with_value=with_value,
             platforms=READ_PLATFORMS,
+            starting_in=starting_in,
         )
         self.rows_read += len(rows)
         return rows

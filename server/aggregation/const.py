@@ -1,5 +1,6 @@
 """Constants for turning stored measurements into chart series."""
 
+import datetime as dt
 from enum import StrEnum
 from typing import Final
 
@@ -15,6 +16,19 @@ class Resolution(StrEnum):
     HALF_HOUR = "30m"
     HOUR = "1h"
     DAY = "1d"
+
+
+class NotMeasured(StrEnum):
+    """Why a run has no heart-rate recovery."""
+
+    #: No running cadence in the last minute: the run ended before the session.
+    STOPPED_EARLY = "stopped_early"
+    #: Running carried on past the end of the session.
+    KEPT_RUNNING = "kept_running"
+    #: Heart rate at the end was too low for the fall to mean anything.
+    LOW_HEART_RATE = "low_heart_rate"
+    #: Too few heart-rate samples at the end of the run, or after it.
+    NO_HEART_RATE = "no_heart_rate"
 
 
 #: The width of each resolution in minutes.
@@ -82,3 +96,26 @@ EXERCISE_ZONE_DURATIONS: Final[dict[str, str]] = {
     "VIGOROUS": "vigorousTime",
     "PEAK": "peakTime",
 }
+
+#: Google's exercise type for a run.
+RUNNING: Final = "RUNNING"
+
+#: Steps a minute that count as running. Walking is about 100, running about 150.
+RUNNING_CADENCE: Final = 130
+
+#: How long before the stop the last minute of running may end. Steps arrive in
+#: one-minute windows, so the minute a run stops in is only partly running.
+CADENCE_SLACK: Final = dt.timedelta(seconds=60)
+
+#: The lowest heart rate at the end of a run that recovery is measured from. The
+#: fall depends on where it starts, so an easy finish is not comparable.
+MIN_END_BPM: Final = 130
+
+#: Seconds of heart rate averaged into each reading, and the fewest samples a
+#: reading needs. Single wrist samples are noisy.
+RECOVERY_WINDOW_SECONDS: Final = 15
+MIN_RECOVERY_SAMPLES: Final = 3
+
+#: The recovery curve's extent, in seconds from the stop.
+CURVE_START_SECONDS: Final = -60
+CURVE_END_SECONDS: Final = 180

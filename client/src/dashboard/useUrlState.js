@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { GROUP_IDS } from "./groups/index.js";
+import { GROUP_IDS, SECTION_IDS } from "./groups/index.js";
 import { clampStart, SPANS } from "./spans.js";
 
 export const BUCKETS = ["1h", "1d"];
@@ -8,9 +8,11 @@ export const DAY_RESOLUTIONS = ["1m", "5m", "10m", "30m", "1h"];
 
 // No group is the home page; no day is today.
 // `focus` names a card to scroll to once a group opens, `chart` the card shown
-// on its own page: both by its `explain` key.
+// on its own page: both by its `explain` key. `section` is the open tab's
+// sub-tab; none is its first.
 const DEFAULTS = {
   group: null,
+  section: null,
   chart: null,
   span: "week",
   day: null,
@@ -21,6 +23,7 @@ const DEFAULTS = {
 };
 const ALLOWED = {
   group: GROUP_IDS,
+  section: SECTION_IDS,
   span: SPANS,
   bucket: BUCKETS,
   res: DAY_RESOLUTIONS,

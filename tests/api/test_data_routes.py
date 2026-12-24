@@ -33,7 +33,7 @@ def serve():
 
 
 def test_there_is_a_route_for_every_stored_kind_of_data():
-    assert len(ROUTES) == 24
+    assert len(ROUTES) == 25
 
 
 @pytest.mark.parametrize("path", ROUTES)

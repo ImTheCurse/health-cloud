@@ -36,6 +36,8 @@ export const CHART = {
   runs: "#eb6834",
   pace: "#d55181",
   weeklyDistance: "#2a78d6",
+  hrr60: "#d55181",
+  hrr120: "#1d4e89",
 
   energy: "#eb6834",
   water: "#2a78d6",
@@ -81,6 +83,9 @@ export const REFERENCE = {
 export const PERSONAL_BAND = "rgba(47, 143, 47, 0.14)";
 export const PERSONAL_SWATCH = "#9ccf9c";
 export const PERSONAL_TONE = { good: "#2a78d6", watch: "#e5761f" };
+
+// A rated scale: orange for the band to watch, then blues, deeper for better.
+export const RATING = { poor: "#e5761f", good: "#9ec5f4", excellent: "#3987e5", superior: "#184f95" };
 
 export const FELL_ASLEEP = "#6250d6";
 export const WOKE_UP = "#e0a100";
