@@ -26,7 +26,7 @@ class FakeRepository:
         self._tables = tables or {}
         self.calls: list[dict[str, Any]] = []
 
-    def measurements(self, table, *, data_type, start, end, **kwargs):
+    def measurements(self, table, *, data_type, start, end, starting_in=None, **kwargs):
         self.calls.append({"table": table, "data_type": data_type, **kwargs})
         if self._tables.get(data_type, table) is not table:
             return []
@@ -34,6 +34,7 @@ class FakeRepository:
             row
             for row in self._rows.get(data_type, [])
             if row.civil_date is not None and start <= row.civil_date < end
+            and (starting_in is None or starting_in[0] <= row.start_ts < starting_in[1])
         ]
 
 

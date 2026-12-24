@@ -24,9 +24,11 @@ from server.aggregation.logs import (
     NUTRITION_LOG,
     LogAggregator,
 )
+from server.aggregation.recovery import RecoveryAggregator
 from server.aggregation.schemas import (
     CategorySeries,
     Exercise,
+    ExerciseRecovery,
     Hydration,
     Nutrition,
     Readings,
@@ -441,6 +443,17 @@ def exercise(reader: Reader, log: RequestLogDep, start: Start, end: End) -> Exer
     sessions = LogAggregator(reader).exercise(start, end)
     record(log, reader, EXERCISE, start, end)
     return Exercise(data_type=EXERCISE, sessions=sessions)
+
+
+@router.get("/exercise/recovery")
+def exercise_recovery(
+    reader: Reader, log: RequestLogDep, start: Start, end: End
+) -> ExerciseRecovery:
+    """How far heart rate fell in the first two minutes after each run."""
+    checked_range(start, end, MAX_RANGE_DAYS)
+    runs = RecoveryAggregator(reader).runs(start, end)
+    record(log, reader, EXERCISE, start, end)
+    return ExerciseRecovery(data_type=EXERCISE, unit="bpm", runs=runs)
 
 
 @router.get("/nutrition")

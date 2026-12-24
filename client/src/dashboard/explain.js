@@ -215,6 +215,15 @@ export const EXPLAIN = {
       better("Faster (lower) is better for the same kind of run. Compare like with like: easy runs should be slower than hard ones."),
     ],
   },
+  recovery: {
+    title: "Heart-rate recovery",
+    sections: [
+      what("How many beats per minute your heart rate falls in the first minute (HRR60) and first two minutes (HRR120) after a run. The two figures are the mean of your last 5 measured runs."),
+      how("The average of the last 15 seconds of the run, minus the average of the 15 seconds around 60 and 120 seconds later. A run is left out if you stopped before ending the session, kept running after it, finished below 130 bpm, or the watch has too few readings."),
+      better("A bigger fall is usually better, and it tends to grow with training. Judge the trend over weeks, not one run: a run that ends at a higher heart rate falls further, and standing still lowers it faster than walking."),
+      { heading: "The rating", text: "On a single day, HRR60 is placed on a scale: poor up to 12 bpm, good from 13, excellent from 25 and superior from 35. There is no agreed standard. A fall of 12 bpm or less is the usual cutoff for a low result in clinical studies, 15 to 25 is often quoted as average, and the superior cutoff is only a rough guide." },
+    ],
+  },
   weeklyDistance: {
     title: "Weekly distance",
     sections: [

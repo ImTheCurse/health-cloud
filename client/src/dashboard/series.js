@@ -354,6 +354,31 @@ export function rollingMean(points, window) {
   });
 }
 
+/** The mean of the last `count` values present, or null for none. */
+export function meanOfLast(values, count) {
+  const present = values.filter((value) => typeof value === "number").slice(-count);
+  return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
+}
+
+const RECOVERY_FIELDS = ["hrr60", "hrr120", "end_bpm"];
+
+/** One row per day with a measured run; two runs on a day are averaged. */
+export function recoveryDayRows(runs) {
+  const byDay = new Map();
+  for (const run of runs) {
+    if (run.reason || !run.date) continue;
+    if (!byDay.has(run.date)) byDay.set(run.date, []);
+    byDay.get(run.date).push(run);
+  }
+  return [...byDay.entries()].map(([day, list]) => ({
+    x: parseIsoDate(day),
+    runs: list.length,
+    ...Object.fromEntries(
+      RECOVERY_FIELDS.map((field) => [field, meanOfLast(list.map((run) => run[field]), list.length)]),
+    ),
+  }));
+}
+
 /** Timed periods as lane spans, in minutes since midnight. */
 export function periodSpans(periods, detail) {
   return periods

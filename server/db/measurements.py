@@ -66,13 +66,16 @@ class MeasurementRepository:
         end: dt.date,
         with_value: bool = False,
         platforms: Collection[str] | None = None,
+        starting_in: tuple[dt.datetime, dt.datetime] | None = None,
     ) -> list[Measurement]:
         """Live measurements of one type whose civil date is in ``[start, end)``.
 
         Tombstoned rows are left out. Ordered by civil date, then start time.
         ``with_value`` also decrypts the type-specific payload, which a chart of
         a single number does not need. ``platforms`` keeps only rows recorded by
-        those sources; ``None`` keeps every source.
+        those sources; ``None`` keeps every source. ``starting_in`` also keeps
+        only rows whose absolute start is in that half-open window, so a few
+        minutes of samples can be read without decrypting the whole day.
         """
         columns: list[Any] = [
             col(table.id),
@@ -98,6 +101,10 @@ class MeasurementRepository:
         )
         if platforms is not None:
             statement = statement.where(col(table.source_platform).in_(platforms))
+        if starting_in is not None:
+            statement = statement.where(
+                col(table.start_ts) >= starting_in[0]
+            ).where(col(table.start_ts) < starting_in[1])
         return [Measurement(*row) for row in self._session.execute(statement)]
 
     def segments(self, session_ids: Sequence[int]) -> dict[int, list[Segment]]:

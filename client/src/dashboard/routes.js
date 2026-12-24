@@ -43,6 +43,7 @@ export const ROUTES = {
   }),
   exercise: (view) => ({
     exercise: ["/exercise", plain(view)],
+    recovery: ["/exercise/recovery", plain(view)],
   }),
   food: (view) => ({
     nutrition: ["/nutrition", plain(view)],

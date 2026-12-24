@@ -10,7 +10,7 @@ import datetime as dt
 
 from pydantic import BaseModel
 
-from server.aggregation.const import Resolution
+from server.aggregation.const import NotMeasured, Resolution
 
 Number = int | float
 
@@ -160,6 +160,36 @@ class ExerciseSession(BaseModel):
 class Exercise(BaseModel):
     data_type: str
     sessions: list[ExerciseSession]
+
+
+class RecoveryPoint(BaseModel):
+    """One heart-rate sample, placed by seconds since the run stopped."""
+
+    seconds: Number
+    bpm: Number
+
+
+class RunRecovery(BaseModel):
+    """How far heart rate fell after one run.
+
+    ``hrr60`` and ``hrr120`` are the falls in bpm, each absent where it could not
+    be measured. ``reason`` says why when neither could. ``curve`` is empty for a
+    run with no measurement.
+    """
+
+    date: dt.date | None
+    start: dt.datetime | None
+    end_bpm: Number | None
+    hrr60: Number | None
+    hrr120: Number | None
+    reason: NotMeasured | None
+    curve: list[RecoveryPoint]
+
+
+class ExerciseRecovery(BaseModel):
+    data_type: str
+    unit: str
+    runs: list[RunRecovery]
 
 
 class NutritionEntry(BaseModel):

@@ -58,7 +58,7 @@ export default function Dashboard() {
 
   const setDay = useCallback((day) => update({ day: dayParam(day) }, { push: true }), [update]);
   const openGroup = useCallback(
-    (group, patch = {}) => update({ group, chart: null, ...patch }, { push: true }),
+    (group, patch = {}) => update({ group, section: null, chart: null, ...patch }, { push: true }),
     [update],
   );
 
@@ -123,7 +123,8 @@ function GroupPage({ state, update, setDay, openGroup }) {
     [state.chart, openChart],
   );
 
-  const { Component } = group;
+  const { Component, sections } = group;
+  const section = sections?.find(({ id }) => id === state.section)?.id ?? sections?.[0].id;
   const days = spanDays(state);
 
   return (
@@ -206,13 +207,28 @@ function GroupPage({ state, update, setDay, openGroup }) {
         <RefreshControl />
       </div>
 
+      {sections && !state.chart && (
+        <Tabs
+          value={section}
+          onChange={(_, id) =>
+            update({ section: id === sections[0].id ? null : id }, { push: true })
+          }
+          aria-label={`${group.label} sections`}
+          className="subtabs sections"
+        >
+          {sections.map(({ id, label }) => (
+            <Tab key={id} value={id} label={label} />
+          ))}
+        </Tabs>
+      )}
+
       <ChartModeContext.Provider value={chartMode}>
         <div
           className={state.chart ? "cards detail" : "cards preview"}
-          key={`${group.id}-${state.chart}-${view.mode}-${view.start}-${view.end}`}
+          key={`${group.id}-${section}-${state.chart}-${view.mode}-${view.start}-${view.end}`}
           data-empty-text="This chart has nothing to show at this span. Try another span, or go back."
         >
-          <Component view={view} />
+          <Component view={view} section={section} />
         </div>
       </ChartModeContext.Provider>
     </div>
@@ -234,7 +250,7 @@ function GroupNav({ group, update, openGroup }) {
       </Button>
       <Tabs
         value={group.id}
-        onChange={(_, id) => update({ group: id, chart: null })}
+        onChange={(_, id) => update({ group: id, section: null, chart: null })}
         variant="scrollable"
         scrollButtons="auto"
         aria-label="Measurements"
