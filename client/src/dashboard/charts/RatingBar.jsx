@@ -1,6 +1,6 @@
 /**
- * A value on a scale of named bands, with a marker at the value in its
- * band's colour. Display only; the value itself is shown beside the chart.
+ * A value on a scale of named bands, with an arrow above it at the value, in
+ * its band's colour. Display only; the value itself is shown beside the chart.
  *
  * - `value`: as it is printed, so a figure never reads as one band and sits in another.
  * - `bands`: `[{ label, from, range, color }]` in order; each runs up to the
@@ -23,7 +23,9 @@ export default function RatingBar({ label, value, bands, min = 0, max }) {
             style={{ flexGrow: (bands[index + 1]?.from ?? max) - band.from, background: band.color }}
           />
         ))}
-        <i className="rating-marker" style={{ left: `${position}%`, background: rating.color }} />
+        <svg className="rating-marker" viewBox="0 0 22 18" style={{ left: `${position}%` }} aria-hidden="true">
+          <path d="M3 2.5h16a1 1 0 0 1 .8 1.6l-8 11a1 1 0 0 1-1.6 0l-8-11A1 1 0 0 1 3 2.5z" fill={rating.color} />
+        </svg>
       </div>
       <div className="rating-labels">
         {bands.map((band, index) => (

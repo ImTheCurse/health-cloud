@@ -344,8 +344,8 @@ How drift is calculated is in
 
 ### Normal ranges
 
-Day view only, in the style of the Recovery and Drift scales: named bands, a
-marker in the colour of its band, and no repeat of the figure itself. The ranges
+Day view only, in the style of the Recovery and Drift scales: named bands, an
+arrow above the bar in the colour of its band, and no repeat of the figure itself. The ranges
 are in `norms.js`.
 
 | Figure | Card | Bands | Source |
