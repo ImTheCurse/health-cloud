@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server.aggregation.const import MAX_DAYS, MAX_RANGE_DAYS, Resolution
-from server.api.data import get_reader
+from server.api.data.dependencies import get_reader
 from server.main import app
 from tests.aggregation.fakes import reader_over, row, stored_hour
 from tests.conftest import logged_text
