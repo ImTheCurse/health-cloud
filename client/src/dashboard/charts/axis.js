@@ -5,14 +5,37 @@ import { formatDay, formatTime } from "../format.js";
 
 const DAY_MS = 86_400_000;
 
-/** Tick spacing and label format for a time axis spanning `from`..`to`. */
-export function timeAxis(from, to) {
+/**
+ * Ticks and label format for a time axis spanning `from`..`to`, on the local
+ * clock: nivo's own "every 3 hours" counts in UTC.
+ * `compact`: fewer labels, for a small card. A single night keeps them all.
+ */
+export function timeAxis(from, to, compact = false) {
   const days = (to - from) / DAY_MS;
-  if (days <= 1.01) return { tickValues: "every 3 hours", format: formatTime };
-  if (days <= 2.01) return { tickValues: "every 6 hours", format: formatTime };
-  if (days <= 8) return { tickValues: "every 1 day", format: formatDay };
-  if (days <= 31) return { tickValues: "every 5 days", format: formatDay };
-  return { tickValues: "every 14 days", format: formatDay };
+  if (days <= 1.01) return { tickValues: hourTicks(from, to, compact && days > 0.5 ? 6 : 3), format: formatTime };
+  if (days <= 2.01) return { tickValues: hourTicks(from, to, compact ? 12 : 6), format: formatTime };
+  if (days <= 8) return { tickValues: dayTicks(from, to, compact ? 2 : 1), format: formatDay };
+  if (days <= 31) return { tickValues: dayTicks(from, to, 5), format: formatDay };
+  return { tickValues: dayTicks(from, to, 14), format: formatDay };
+}
+
+/** Every `step` hours counted from midnight. */
+function hourTicks(from, to, step) {
+  return ticks(from, to, (index) => new Date(from.getFullYear(), from.getMonth(), from.getDate(), index * step));
+}
+
+/** Midnight every `step` days counted from the first day. */
+function dayTicks(from, to, step) {
+  return ticks(from, to, (index) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + index * step));
+}
+
+/** `to` itself is left out: its label would be cut off at the edge. */
+function ticks(from, to, at) {
+  const found = [];
+  for (let index = 0, tick = at(0); tick < to; index += 1, tick = at(index)) {
+    if (tick >= from) found.push(tick);
+  }
+  return found;
 }
 
 /**

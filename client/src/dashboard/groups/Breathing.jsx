@@ -1,7 +1,8 @@
+import { formatNumber } from "../format.js";
 import { ROUTES } from "../routes.js";
 import { CHART } from "../theme.js";
 import { useData } from "../useData.js";
-import { Figures, ReadingBandCard, ReadingsCard, StatCard } from "./common.jsx";
+import { ReadingBandCard, ReadingsCard, StatCard } from "./common.jsx";
 import { latestReading, useHistory } from "./view.js";
 
 const SPO2_BAND = {
@@ -11,6 +12,24 @@ const SPO2_BAND = {
 };
 const SPO2_LABELS = { low: "Lower bound", mid: "Nightly average", high: "Upper bound" };
 const BREATHING_FIELDS = [{ field: "breaths_per_minute", label: "Breathing rate", color: CHART.breathing }];
+
+/** The night's blood oxygen, how far readings strayed from it, and breathing rate. */
+function nightResults(daily, breathing) {
+  const average = latestReading(daily, "average_percent");
+  const spread = latestReading(daily, "standard_deviation_percent");
+  const rate = latestReading(breathing, "breaths_per_minute");
+  const results = [];
+  if (average !== null) {
+    results.push({ label: "Blood oxygen", value: `${formatNumber(average, 1)}%`, detail: "night average", color: CHART.oxygenNightly });
+  }
+  if (spread !== null) {
+    results.push({ label: "Oxygen spread", value: `±${formatNumber(spread, 1)}%`, detail: "around the average", color: CHART.oxygen });
+  }
+  if (rate !== null) {
+    results.push({ label: "Breathing rate", value: formatNumber(rate, 1), detail: "breaths/min", color: CHART.breathing });
+  }
+  return results;
+}
 
 export default function Breathing({ view }) {
   const routes = ROUTES.breathing(view);
@@ -25,29 +44,18 @@ export default function Breathing({ view }) {
 
   if (view.mode === "day") {
     return (
-      <>
-        <StatCard title="Blood oxygen" explain="oxygen" state={oxygen} view={view} unit="%" digits={1} color={CHART.oxygen} />
-        <Figures
-          title="That night"
-          explain="oxygenNightly"
-          states={[oxygenDaily, breathing]}
-          items={[
-            { label: "Average SpO₂", value: latestReading(oxygenDaily.data, "average_percent"), unit: "%", digits: 1 },
-            {
-              label: "Variation",
-              value: latestReading(oxygenDaily.data, "standard_deviation_percent"),
-              unit: "% sd",
-              digits: 1,
-            },
-            {
-              label: "Breathing rate",
-              value: latestReading(breathing.data, "breaths_per_minute"),
-              unit: "breaths/min",
-              digits: 1,
-            },
-          ]}
-        />
-      </>
+      <StatCard
+        title="Blood oxygen and breathing"
+        note="The line is blood oxygen through the day."
+        explain="oxygen"
+        state={oxygen}
+        view={view}
+        unit="%"
+        digits={1}
+        color={CHART.oxygen}
+        results={nightResults(oxygenDaily.data, breathing.data)}
+        wide
+      />
     );
   }
 

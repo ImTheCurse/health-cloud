@@ -17,7 +17,7 @@ import {
   STAGE_BY_LEVEL,
 } from "../series.js";
 import { ROUTES } from "../routes.js";
-import { ABOVE, BELOW, CHART, FELL_ASLEEP, STAGE, WOKE_UP } from "../theme.js";
+import { ABOVE, BELOW, CHART, FELL_ASLEEP, STAGE, WHOLE, WOKE_UP } from "../theme.js";
 import { useData } from "../useData.js";
 import { useHidden } from "../useHidden.js";
 import { Figures, ReadingsCard } from "./common.jsx";
@@ -58,12 +58,13 @@ export default function Sleep({ view }) {
             explain="sleep"
             states={[sleep]}
             items={[
-              { label: "Asleep", value: formatMinutes(session.minutes_asleep) },
-              { label: "Awake", value: formatMinutes(session.minutes_awake) },
+              { label: "Asleep", value: formatMinutes(session.minutes_asleep), color: WHOLE },
+              { label: "Awake", value: formatMinutes(session.minutes_awake), color: STAGE.AWAKE },
               { label: "To fall asleep", value: formatMinutes(session.minutes_to_fall_asleep) },
               ...STAGE_KEYS.filter((stage) => stage.key !== "AWAKE").map((stage) => ({
                 label: stage.label,
                 value: formatMinutes(session.stage_minutes[stage.key]),
+                color: stage.color,
               })),
             ]}
           />
@@ -73,8 +74,20 @@ export default function Sleep({ view }) {
           explain="breathingNight"
           states={[breathing, temperature]}
           items={[
-            { label: "Breathing", value: latestReading(breathing.data, "full_sleep"), unit: "breaths/min", digits: 1 },
-            { label: "Skin temperature", value: latestReading(temperature.data, "nightly_celsius"), unit: "°C", digits: 2 },
+            {
+              label: "Breathing",
+              value: latestReading(breathing.data, "full_sleep"),
+              digits: 1,
+              detail: "breaths/min",
+              color: CHART.breathingNight,
+            },
+            {
+              label: "Skin temperature",
+              value: latestReading(temperature.data, "nightly_celsius"),
+              unit: "°C",
+              digits: 2,
+              color: ABOVE,
+            },
             { label: "Baseline", value: latestReading(temperature.data, "baseline_celsius"), unit: "°C", digits: 2 },
           ]}
         />
@@ -255,7 +268,10 @@ function Hypnogram({ session, state }) {
   return (
     <Card
       title={session.main_sleep ? "Sleep stages" : "Nap stages"}
-      note={`${formatTime(from)} to ${formatTime(to)}`}
+      results={[
+        { label: "Fell asleep", value: formatTime(from), color: FELL_ASLEEP },
+        { label: "Woke up", value: formatTime(to), color: WOKE_UP },
+      ]}
       explain="sleepStages"
       states={[state]}
       legend={STAGE_KEYS.map((k) => ({ id: k.key, label: k.label, color: k.color }))}

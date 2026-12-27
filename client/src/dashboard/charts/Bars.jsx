@@ -103,7 +103,7 @@ export default function Bars({
       axisBottom={{
         tickSize: 4,
         tickPadding: 4,
-        tickValues: barTicks(rows),
+        tickValues: barTicks(rows, preview ? 4 : 8),
         format: (key) => barLabel(key, rows),
       }}
       layers={layers}

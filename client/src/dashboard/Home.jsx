@@ -115,7 +115,7 @@ const RECOVERY = [
     format: number(1, "breaths/min"),
     better: null,
     group: "breathing",
-    focus: "breathing",
+    focus: "oxygen",
   },
   {
     id: "oxygen",
@@ -128,7 +128,7 @@ const RECOVERY = [
     format: number(1, "%"),
     better: "up",
     group: "breathing",
-    focus: "oxygenNightly",
+    focus: "oxygen",
   },
 ];
 

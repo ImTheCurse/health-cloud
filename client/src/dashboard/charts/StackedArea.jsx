@@ -1,6 +1,7 @@
 import { ResponsiveLine } from "@nivo/line";
 import { useMemo } from "react";
 
+import { usePreview } from "../chartMode.js";
 import { formatDay, formatDayTime } from "../format.js";
 import { HOVER, nivoTheme } from "../theme.js";
 import { timeAxis } from "./axis.js";
@@ -23,7 +24,7 @@ export default function StackedArea({ series, hidden, from, to, format, daily = 
         .map((line) => ({ id: line.label, color: line.color, data: line.points })),
     [series, hidden],
   );
-  const axis = timeAxis(from, to);
+  const axis = timeAxis(from, to, usePreview());
 
   return (
     <ResponsiveLine

@@ -7,9 +7,10 @@ import { REFERENCE_KEYS } from "../charts/stats.js";
 import TimeLine from "../charts/TimeLine.jsx";
 import { parseLocal } from "../dates.js";
 import { formatMinutes, formatNumber, formatPace, formatSignedPercent, formatTime } from "../format.js";
+import Results from "../Results.jsx";
 import { ROUTES } from "../routes.js";
 import { driftDayRows, meanOfLast } from "../series.js";
-import { CHART, HALF, RATING, RUN } from "../theme.js";
+import { CHART, HALF, RATING, WHOLE } from "../theme.js";
 import { useData } from "../useData.js";
 import { useHidden } from "../useHidden.js";
 import { useBounds } from "./view.js";
@@ -70,7 +71,21 @@ function DriftTrend({ state, runs, view }) {
   return (
     <Card
       title="Heart-rate drift: effort in the first half vs the second"
-      note={`How much more each metre cost in the second half of each run of 45 minutes or more, by day. Lower is better. ${measured.length} of ${runs.length} long runs could be measured.`}
+      note="How much more each metre cost in the second half of each run of 45 minutes or more, by day. Lower is better."
+      results={measured.length === 0 ? [] : [
+        {
+          label: "Drift",
+          value: formatSignedPercent(meanOfLast(measured.map((run) => run.drift_percent), FIGURE_RUNS)),
+          detail: `mean of last ${FIGURE_RUNS} runs`,
+          color: CHART.drift,
+        },
+        {
+          label: "Measured",
+          value: `${measured.length} of ${runs.length}`,
+          detail: "long runs",
+          color: WHOLE,
+        },
+      ]}
       explain="drift"
       states={[state]}
       empty={measured.length === 0}
@@ -86,16 +101,6 @@ function DriftTrend({ state, runs, view }) {
       wide
     >
       <div className="recovery">
-        <dl className="figures">
-          <div>
-            <dt>Drift, mean of last {FIGURE_RUNS}</dt>
-            <dd>
-              <span className="figure">
-                {formatSignedPercent(meanOfLast(measured.map((run) => run.drift_percent), FIGURE_RUNS))}
-              </span>
-            </dd>
-          </div>
-        </dl>
         <div className="recovery-chart">
           <TimeLine
             series={series}
@@ -117,28 +122,13 @@ function DriftTrend({ state, runs, view }) {
   );
 }
 
-/** One result in a box: what it is, the figure, and a line of detail. */
-function Result({ label, value, detail, color }) {
-  return (
-    <div className="result" style={{ "--result": color }}>
-      <dt>{label}</dt>
-      <dd>
-        <span className="figure">{value}</span>
-        <span className="result-detail">{detail}</span>
-      </dd>
-    </div>
-  );
-}
-
-function HalfResult({ label, half, color }) {
-  return (
-    <Result
-      label={label}
-      value={`${formatNumber(half.bpm)} bpm`}
-      detail={`at ${formatPace(half.pace_minutes_per_km)} /km`}
-      color={color}
-    />
-  );
+function halfResult(label, half, color) {
+  return {
+    label,
+    value: `${formatNumber(half.bpm)} bpm`,
+    detail: `at ${formatPace(half.pace_minutes_per_km)} /km`,
+    color,
+  };
 }
 
 function DayDrift({ state, runs }) {
@@ -174,17 +164,19 @@ function RunDrift({ run }) {
   }
   return (
     <>
-      <dl className="results">
-        <Result label="Run" value={formatMinutes(run.minutes)} detail={`started ${time}`} color={RUN} />
-        <HalfResult label="First half" half={run.first} color={HALF.first} />
-        <HalfResult label="Second half" half={run.second} color={HALF.second} />
-        <Result
-          label="Drift"
-          value={formatSignedPercent(run.drift_percent)}
-          detail="second half against first"
-          color={CHART.drift}
-        />
-      </dl>
+      <Results
+        items={[
+          { label: "Run", value: formatMinutes(run.minutes), detail: `started ${time}`, color: WHOLE },
+          halfResult("First half", run.first, HALF.first),
+          halfResult("Second half", run.second, HALF.second),
+          {
+            label: "Drift",
+            value: formatSignedPercent(run.drift_percent),
+            detail: "second half against first",
+            color: CHART.drift,
+          },
+        ]}
+      />
       <Legend
         items={[
           { label: "Heartbeats per metre", color: CHART.drift, shape: "line" },

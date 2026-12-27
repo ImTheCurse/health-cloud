@@ -1,6 +1,7 @@
 import { ResponsiveSwarmPlot } from "@nivo/swarmplot";
 import { useMemo } from "react";
 
+import { usePreview } from "../chartMode.js";
 import { addDays, datesBetween, parseIsoDate, parseLocal } from "../dates.js";
 import { formatDayTime, formatMinutes, formatNumber, humanize } from "../format.js";
 import { sessionLoad } from "../series.js";
@@ -35,7 +36,7 @@ export default function ExerciseSwarm({ sessions, colorOf, start, end, onDay }) 
       .filter((node) => node.time >= from && node.time < to);
   }, [sessions, from, to]);
 
-  const axis = timeAxis(from, to);
+  const axis = timeAxis(from, to, usePreview());
   const layers = useMemo(() => ["grid", DayLines(start, end), "axes", "circles", "mesh"], [start, end]);
 
   return (

@@ -4,6 +4,12 @@ import { formatMinutes, formatTime } from "../format.js";
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
+// How soon a label gives way as the axis narrows: every 12 hours stay longest.
+function hourClass(hour) {
+  if (hour % 12 === 0) return undefined;
+  return hour % 6 === 0 ? "six" : "three";
+}
+
 /**
  * One day, midnight to midnight, as one lane per category with a block for
  * each stretch in it: zones, activity levels, idle periods, exercise.
@@ -55,7 +61,7 @@ export default function Lanes({ lanes, label }) {
         <span className="lane-label" />
         <div className="lane-axis">
           {HOURS.map((hour) => (
-            <span key={hour} style={{ left: `${(hour / 24) * 100}%` }}>
+            <span key={hour} className={hourClass(hour)} style={{ left: `${(hour / 24) * 100}%` }}>
               {String(hour % 24).padStart(2, "0")}:00
             </span>
           ))}

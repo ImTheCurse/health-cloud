@@ -672,6 +672,7 @@ code {
 }
 
 .lane-axis {
+  container-type: inline-size;
   position: relative;
   height: 1.25rem;
   color: var(--ink-soft);
@@ -690,6 +691,19 @@ code {
 
 .lane-axis span:last-child {
   transform: translateX(-100%);
+}
+
+/* Labels are thinned to what fits: every 3 hours, then 6, then 12. */
+@container (max-width: 400px) {
+  .lane-axis .three {
+    display: none;
+  }
+}
+
+@container (max-width: 230px) {
+  .lane-axis .six {
+    display: none;
+  }
 }
 
 .explain h3 {
@@ -717,13 +731,6 @@ code {
   .refresh {
     margin-left: 0;
   }
-}
-
-.figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
-  margin: 0.25rem 0 0.5rem;
 }
 
 .recovery {
@@ -832,15 +839,6 @@ code {
   padding: 0;
   list-style: none;
   font-size: 0.875rem;
-}
-
-.figures dt {
-  color: var(--ink-soft);
-  font-size: 0.8125rem;
-}
-
-.figures dd {
-  margin: 0;
 }
 
 .figure-unit {

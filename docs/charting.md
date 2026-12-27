@@ -177,6 +177,14 @@ No `group` is the home page; no `day` is today.
   from the legend.
 - **Hover:** a soft column behind the hovered time or bar, a halo behind a
   hovered dot, and a tooltip with the exact value.
+- **Result boxes** (`Results.jsx`): a measured result printed beside a chart, such
+  as a day's total or a run's averages, sits in a white box with its label, unit
+  and an edge in the chart's colour for it, never in the note or a line of text.
+  A figure appears once per card, so the legend and rating bar do not repeat it.
+  Previews keep the boxes. Home tiles and tables have their own form.
+- **Time labels thin out with the space:** previews label every 6 hours or every
+  second day where the chart page labels every 3 hours or every day, and
+  [Lanes](#lanes) go from 3 to 6 to 12 hours by their own width.
 - **On the chart page only:** the reference lines, extremes, legend and
   "Learn more" below; previews leave them out.
 - **Learn more:** a dialog per chart (`explain.js`) saying what the measurement
@@ -198,7 +206,7 @@ No `group` is the home page; no `day` is today.
 - **Nightly HRV:** the night average and deep-sleep RMSSD, two lines, one unit.
 - **Time in heart-rate zone:** over a range, one sub-tab per zone comparing that
   zone's minutes across the days; on a day, see [Lanes](#lanes).
-- **Heart-rate zones:** the latest limits as figures.
+- **Heart-rate zones:** the latest limits, in boxes.
 
 ### Sleep
 
@@ -216,7 +224,9 @@ No `group` is the home page; no `day` is today.
 
 ### Breathing & oxygen
 
-- **Blood oxygen:** bucket mean as a line.
+- **Blood oxygen:** bucket mean as a line. On a day, the night's average, its
+  spread (standard deviation) and the breathing rate are in boxes above, all in
+  this one card.
 - **Nightly blood oxygen:** Google's nightly average; the lower and upper bound
   show on hover.
 - **Breathing rate:** one line, a figure a day.
@@ -287,12 +297,13 @@ The Exercise tab has three sub-tabs, **Sessions** (everything above),
 
 - **Over a range:** HRR60 and HRR120 as two lines by day, joining the days with a
   measured run; days without one get no point. Two runs on a day are averaged.
-  Above them, each figure's mean over the last 5 measured runs in the range. The
-  ending heart rate is in the tooltip, and the note says how many runs could be
-  measured.
+  In boxes above them, each figure's mean over the last 5 measured runs in the
+  range and how many runs could be measured. The ending heart rate is in the
+  tooltip.
 - **On a day:** heart rate from one minute before each run stopped to three
-  minutes after, one line per run, with the stop and the two readings marked. A
-  run that could not be measured says why. Below the graph, a display-only scale
+  minutes after, one line per run, with the stop and the two readings marked. Its
+  figures are in boxes above, the first edged in the colour of its line. A run that
+  could not be measured says why. Below the graph, a display-only scale
   per measured run rates HRR60: poor to 12 bpm, good 13–24, excellent 25–34,
   superior from 35. No accepted scale exists: 12 is the clinical cutoff for a low
   result, 25 the top of the range often quoted as average, and 35 a judgement.
@@ -306,7 +317,7 @@ How the figures are calculated is in
 Runs of 45 minutes or more only.
 
 - **Over a range:** drift by day, joining the days with a measured run, with the
-  mean of the last 5 above. The note says how many long runs could be measured.
+  mean of the last 5 and how many long runs could be measured in boxes above.
 - **On a day:** heartbeats per metre as a percentage over the first half's
   average, one point per 5 minutes, since a point a minute is too noisy to read.
   The second half is shaded and each half's average is a dashed line in its own

@@ -85,8 +85,8 @@ export const PERSONAL_BAND = "rgba(47, 143, 47, 0.14)";
 export const PERSONAL_SWATCH = "#9ccf9c";
 export const PERSONAL_TONE = { good: "#2a78d6", watch: "#e5761f" };
 
-// A whole run, beside its halves.
-export const RUN = "#0f766e";
+// A whole beside its parts: a run and its halves, a night and its stages.
+export const WHOLE = "#0f766e";
 
 // The averages of a run's two halves on the drift chart.
 export const HALF = { first: "#566871", second: "#d9480f" };
