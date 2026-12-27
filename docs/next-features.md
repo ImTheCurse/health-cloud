@@ -2,8 +2,8 @@
 
 Part of the [health-cloud design context](CONTEXT.md). What to build after the
 current build order: heart-rate recovery after exercise, then models that
-analyse running and predict the next day. Feature 1 is built; nothing else here
-is built or scheduled, and each item needs its own go-ahead.
+analyse running and predict the next day. Features 1 and 5 are built; nothing
+else here is built or scheduled, and each item needs its own go-ahead.
 
 ## Order
 
@@ -12,9 +12,9 @@ that come first, because the models and the suggestion use them.
 
 | Priority | # | Feature | Kind | Can start |
 | --- | --- | --- | --- | --- |
-| 1 | 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | Built |
+| ✅ | 1 | [Heart-rate recovery after exercise](#1-heart-rate-recovery-after-exercise) | Calculation | **Done** 2026-12-24, in `v0.1.6` |
 | 1 | 2 | [Long-run warning](#2-long-run-warning) | Rule | Now |
-| 1 | 5 | [Heart-rate drift in long runs](#5-heart-rate-drift-in-long-runs) | Calculation | Now, for runs over 45 minutes |
+| ✅ | 5 | [Heart-rate drift in long runs](#5-heart-rate-drift-in-long-runs) | Calculation | **Done** 2026-12-27, in `v0.1.7` |
 | 2 | 4 | [Expected heart rate for a run](#4-expected-heart-rate-for-a-run) | Model | At about 40 runs |
 | 2 | 3 | [Next-morning recovery](#3-next-morning-recovery) | Model | At about 90 nights |
 | 3 | 7 | [Race-time estimate](#7-race-time-estimate) | Model | After a few hard efforts or races |
@@ -28,6 +28,8 @@ One person's data is small. Every choice below follows from that: few inputs,
 simple models, and nothing shown until it beats a plain guess.
 
 ## 1. Heart-rate recovery after exercise
+
+**Done.** Released in `v0.1.6`.
 
 **What it is.** How many beats per minute the heart rate falls in the first
 minute (HRR60) and first two minutes (HRR120) after a run ends.
@@ -139,6 +141,8 @@ difference is meant to show.
 
 ## 5. Heart-rate drift in long runs
 
+**Done.** Released in `v0.1.7`.
+
 **What it is.** How much heart rate rises relative to pace as a run goes on: the
 ratio of heart rate to speed in the second half against the first.
 
@@ -147,9 +151,27 @@ ratio of heart rate to speed in the second half against the first.
 those whose ratio climbed later and less ran better marathons. Adding it to a
 performance model cut the prediction error from 6.45% to 5.16% [6].
 
-**Why a calculation.** It is a division. Skip the first 10 minutes, while heart
-rate is still rising, and runs with large changes of pace. Heat also causes
-drift, so show the temperature beside it once it is collected.
+**How it is calculated** (`server/aggregation/drift.py`):
+
+- Runs of 45 minutes or more only. The first 10 minutes are left out, while heart
+  rate is still rising, and the rest is split into two halves of equal time.
+- Drift is mean heart rate over mean speed in the second half against the first,
+  as a percentage. Pace comes from one-minute `distance` windows.
+- Minutes under 130 steps are left out. A run is not measured when they are more
+  than 10% of the time, when pace varies by more than 10% (standard deviation
+  over mean), or when over 10% of the running minutes lack heart rate.
+- **Computed on each read, not stored.** Only the samples inside long runs are
+  decrypted, a small share of what is recorded, so no summary table is needed.
+
+**The bands.** Under 5% steady, 5–10% some drift, above that high: a coaching rule
+of thumb for steady aerobic runs [13], not a research cutoff.
+
+**Limits.** Heat also causes drift, so show the temperature beside it once it is
+collected. Where the watch estimates distance from steps, a real change of pace
+can be partly hidden.
+
+**On the dashboard.** The Exercise tab's Drift sub-tab: see
+[Charting](charting.md#drift).
 
 ## 7. Race-time estimate
 
@@ -260,3 +282,5 @@ which was read directly. Check the full paper before building on a number.
     meta-analysis](https://pubmed.ncbi.nlm.nih.gov/34489178/)
 12. Lövdal et al., 2021, Injury prediction in competitive runners, IJSPP,
     doi:10.1123/ijspp.2020-0518
+13. TrainingPeaks, [Aerobic endurance and
+    decoupling](https://www.trainingpeaks.com/coach-blog/aerobic-endurance-and-decoupling/)

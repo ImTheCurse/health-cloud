@@ -15,6 +15,7 @@ const HEAVY = new Set([
   "/oxygen-saturation",
   "/activity/level",
   "/activity/zone-minutes",
+  "/exercise/drift",
 ]);
 // Routes the server answers from stored hourly summaries at these bucket sizes,
 // and from raw samples at any finer one.

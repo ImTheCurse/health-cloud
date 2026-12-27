@@ -31,6 +31,17 @@ class NotMeasured(StrEnum):
     NO_HEART_RATE = "no_heart_rate"
 
 
+class NoDrift(StrEnum):
+    """Why a long run has no heart-rate drift."""
+
+    #: Too much of it was not spent running.
+    WALK_BREAKS = "walk_breaks"
+    #: Pace changed too much for the halves to be compared.
+    UNEVEN_PACE = "uneven_pace"
+    #: Too few minutes have both a distance and heart-rate samples.
+    MISSING_DATA = "missing_data"
+
+
 #: The width of each resolution in minutes.
 RESOLUTION_MINUTES: Final[dict[Resolution, int]] = {
     Resolution.MINUTE: 1,
@@ -119,3 +130,24 @@ MIN_RECOVERY_SAMPLES: Final = 3
 #: The recovery curve's extent, in seconds from the stop.
 CURVE_START_SECONDS: Final = -60
 CURVE_END_SECONDS: Final = 180
+
+#: The shortest run drift is measured on. Over less, it is lost in the noise.
+MIN_DRIFT_RUN: Final = dt.timedelta(minutes=45)
+
+#: Left out at the start of a run, while heart rate is still rising.
+DRIFT_WARM_UP: Final = dt.timedelta(minutes=10)
+
+#: The share of a run, after the warm-up, that has to be spent running, and the
+#: share of those minutes that needs heart rate.
+MIN_RUNNING_SHARE: Final = 0.9
+
+#: The fewest heart-rate samples a minute needs to have a mean.
+MIN_MINUTE_SAMPLES: Final = 3
+
+#: The most pace may vary: its standard deviation over its mean.
+MAX_PACE_VARIATION: Final = 0.1
+
+#: Minutes averaged into each point of the drift curve, and the fewest a point
+#: needs. A point per minute is too noisy to read.
+DRIFT_POINT_MINUTES: Final = 5
+MIN_DRIFT_POINT_MINUTES: Final = 3

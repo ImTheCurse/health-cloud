@@ -38,6 +38,7 @@ export const CHART = {
   weeklyDistance: "#2a78d6",
   hrr60: "#d55181",
   hrr120: "#1d4e89",
+  drift: "#6250d6",
 
   energy: "#eb6834",
   water: "#2a78d6",
@@ -83,6 +84,12 @@ export const REFERENCE = {
 export const PERSONAL_BAND = "rgba(47, 143, 47, 0.14)";
 export const PERSONAL_SWATCH = "#9ccf9c";
 export const PERSONAL_TONE = { good: "#2a78d6", watch: "#e5761f" };
+
+// A whole run, beside its halves.
+export const RUN = "#0f766e";
+
+// The averages of a run's two halves on the drift chart.
+export const HALF = { first: "#566871", second: "#d9480f" };
 
 // A rated scale: orange for the band to watch, then blues, deeper for better.
 export const RATING = { poor: "#e5761f", good: "#9ec5f4", excellent: "#3987e5", superior: "#184f95" };

@@ -131,7 +131,7 @@ charts render.
 | **Sleep** | sleep sessions and stages, skin temperature, breathing rate per stage |
 | **Breathing & oxygen** | SpO₂, nightly SpO₂, daily breathing rate |
 | **Activity** | steps, distance, floors, activity level, Active Zone Minutes, sedentary periods |
-| **Exercise** | exercise sessions, then the runs among them; heart-rate recovery in a sub-tab |
+| **Exercise** | exercise sessions, then the runs among them; heart-rate recovery and drift in sub-tabs |
 | **Food & body** | nutrition, hydration, height, VO₂ max, run VO₂ max |
 
 Runs share the Exercise tab: they are exercise sessions from the same route,
@@ -282,8 +282,8 @@ Then the running charts, on the same tab:
 
 #### Recovery
 
-The Exercise tab has two sub-tabs, **Sessions** (everything above) and
-**Recovery**, kept in the URL as `section`.
+The Exercise tab has three sub-tabs, **Sessions** (everything above),
+**Recovery** and [**Drift**](#drift), kept in the URL as `section`.
 
 - **Over a range:** HRR60 and HRR120 as two lines by day, joining the days with a
   measured run; days without one get no point. Two runs on a day are averaged.
@@ -300,6 +300,28 @@ The Exercise tab has two sub-tabs, **Sessions** (everything above) and
 
 How the figures are calculated is in
 [Next features](next-features.md#1-heart-rate-recovery-after-exercise).
+
+#### Drift
+
+Runs of 45 minutes or more only.
+
+- **Over a range:** drift by day, joining the days with a measured run, with the
+  mean of the last 5 above. The note says how many long runs could be measured.
+- **On a day:** heartbeats per metre as a percentage over the first half's
+  average, one point per 5 minutes, since a point a minute is too noisy to read.
+  The second half is shaded and each half's average is a dashed line in its own
+  colour, named in the legend: the first is the 0% baseline, the second the drift.
+  No grid lines, so the averages are the only other lines until a point is
+  hovered, which draws a guide to both axes. The run's length, each half's heart
+  rate and pace, and the drift are in boxes above, not on a second axis. Below, a
+  display-only scale: steady under 5%, some drift 5–10%, high above. An
+  unmeasured run says why.
+- **The axis** always covers at least −4% to +8%, so a wobble of one percent does
+  not fill the chart.
+- The route reads raw samples, so it is not preloaded.
+
+How drift is calculated is in
+[Next features](next-features.md#5-heart-rate-drift-in-long-runs).
 
 ### Food & body
 

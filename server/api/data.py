@@ -18,6 +18,7 @@ from server.aggregation.const import (
     ROLLED_UP_RESOLUTIONS,
     Resolution,
 )
+from server.aggregation.drift import DriftAggregator
 from server.aggregation.logs import (
     EXERCISE,
     HYDRATION_LOG,
@@ -28,6 +29,7 @@ from server.aggregation.recovery import RecoveryAggregator
 from server.aggregation.schemas import (
     CategorySeries,
     Exercise,
+    ExerciseDrift,
     ExerciseRecovery,
     Hydration,
     Nutrition,
@@ -454,6 +456,17 @@ def exercise_recovery(
     runs = RecoveryAggregator(reader).runs(start, end)
     record(log, reader, EXERCISE, start, end)
     return ExerciseRecovery(data_type=EXERCISE, unit="bpm", runs=runs)
+
+
+@router.get("/exercise/drift")
+def exercise_drift(
+    reader: Reader, log: RequestLogDep, start: Start, end: End
+) -> ExerciseDrift:
+    """How much more each metre cost in the second half of each long run."""
+    checked_range(start, end, MAX_RANGE_DAYS)
+    runs = DriftAggregator(reader).runs(start, end)
+    record(log, reader, EXERCISE, start, end)
+    return ExerciseDrift(data_type=EXERCISE, unit="percent", runs=runs)
 
 
 @router.get("/nutrition")

@@ -1,7 +1,6 @@
 """Heart-rate recovery: how far heart rate falls in the minutes after a run."""
 
 import datetime as dt
-from typing import Any
 
 from server.aggregation.const import (
     AVERAGE_PLACES,
@@ -11,21 +10,15 @@ from server.aggregation.const import (
     MIN_END_BPM,
     MIN_RECOVERY_SAMPLES,
     RECOVERY_WINDOW_SECONDS,
-    RUNNING,
     RUNNING_CADENCE,
     NotMeasured,
 )
-from server.aggregation.logs import EXERCISE
+from server.aggregation.runs import rows_between, runs_in, stopped_at
 from server.aggregation.schemas import RecoveryPoint, RunRecovery
 from server.aggregation.series import MeasurementReader
 from server.aggregation.util import number, tidy, tidy_or_none, window_minutes
 from server.db.measurements import Measurement
-from server.health.util import parse_timestamp
-from server.models.datapoint import (
-    ObservationSampleTime,
-    ObservationTimeInterval,
-    SessionTimeInterval,
-)
+from server.models.datapoint import ObservationSampleTime, ObservationTimeInterval
 
 #: How far either side of the stop steps are read, wide enough for every minute
 #: that can decide whether the run ended there.
@@ -43,14 +36,7 @@ class RecoveryAggregator:
         self._reader = reader
 
     def runs(self, start: dt.date, end: dt.date) -> list[RunRecovery]:
-        sessions = self._reader.read(
-            SessionTimeInterval, EXERCISE, start, end, with_value=True
-        )
-        return [
-            self._recovery(row)
-            for row in sessions
-            if isinstance(row.value, dict) and row.value.get("exerciseType") == RUNNING
-        ]
+        return [self._recovery(run) for run in runs_in(self._reader, start, end)]
 
     def _recovery(self, run: Measurement) -> RunRecovery:
         stop = stopped_at(run)
@@ -96,7 +82,8 @@ class RecoveryAggregator:
         straddles it at running cadence was mostly spent on that side.
         """
         found = []
-        for row in self._around(
+        for row in rows_between(
+            self._reader,
             ObservationTimeInterval,
             "steps",
             run,
@@ -114,7 +101,8 @@ class RecoveryAggregator:
 
     def _curve(self, run: Measurement, stop: dt.datetime) -> list[RecoveryPoint]:
         points = []
-        for row in self._around(
+        for row in rows_between(
+            self._reader,
             ObservationSampleTime,
             "heart-rate",
             run,
@@ -126,42 +114,6 @@ class RecoveryAggregator:
                 seconds = round((row.start_ts - stop).total_seconds(), 1)
                 points.append(RecoveryPoint(seconds=tidy(seconds), bpm=tidy(bpm)))
         return points
-
-    def _around(
-        self,
-        table: Any,
-        data_type: str,
-        run: Measurement,
-        first: dt.datetime,
-        last: dt.datetime,
-    ) -> list[Measurement]:
-        """Rows starting in ``[first, last)``, found through their civil dates."""
-        offset = _local_offset(run)
-        return self._reader.read(
-            table,
-            data_type,
-            (first + offset).date(),
-            (last + offset).date() + dt.timedelta(days=1),
-            starting_in=(first, last),
-        )
-
-
-def stopped_at(run: Measurement) -> dt.datetime | None:
-    """When the run's ``STOP`` event says it ended, or else when its session did."""
-    events = run.value.get("exerciseEvents") if isinstance(run.value, dict) else None
-    for event in reversed(events if isinstance(events, list) else []):
-        if isinstance(event, dict) and event.get("exerciseEventType") == "STOP":
-            stopped = parse_timestamp(event.get("eventTime"))
-            if stopped is not None:
-                return stopped
-    return run.end_ts
-
-
-def _local_offset(run: Measurement) -> dt.timedelta:
-    """How far the user's clock was ahead of UTC when the run ended."""
-    if run.end_ts is None or run.local_end is None:
-        return dt.timedelta()
-    return run.local_end - run.end_ts.astimezone(dt.UTC).replace(tzinfo=None)
 
 
 def _mean_bpm(

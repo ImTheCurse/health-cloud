@@ -47,6 +47,13 @@ export function formatMinutes(minutes) {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
+/** A signed percentage: "+1.5%", "−0.3%", "0.0%". */
+export function formatSignedPercent(value) {
+  if (value === null || value === undefined) return "–";
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${formatNumber(Math.abs(value), 1)}%`;
+}
+
 /** Minutes per kilometre as "m:ss". */
 export function formatPace(minutesPerKm) {
   if (!minutesPerKm) return "–";
