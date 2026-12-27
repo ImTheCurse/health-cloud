@@ -24,10 +24,10 @@ const LINES = [
 
 // Bands for HRR60 in bpm: rough guides, as its "Learn more" says. HRR120 has none.
 const HRR60_BANDS = [
-  { label: "Poor", from: 0, color: RATING.poor },
-  { label: "Good", from: 13, color: RATING.good },
-  { label: "Excellent", from: 25, color: RATING.excellent },
-  { label: "Superior", from: 35, color: RATING.superior },
+  { label: "Poor", from: 0, range: "0–12", color: RATING.poor },
+  { label: "Good", from: 13, range: "13–24", color: RATING.good },
+  { label: "Excellent", from: 25, range: "25–34", color: RATING.excellent },
+  { label: "Superior", from: 35, range: "35+", color: RATING.superior },
 ];
 const HRR60_SCALE_MAX = 50;
 
@@ -170,8 +170,8 @@ function DayCurves({ state, runs }) {
             <RatingBar
               key={`${run.start}-${index}`}
               label={`${runTime(run)} run, HRR60`}
-              value={run.hrr60}
-              unit=" bpm"
+              value={Math.round(run.hrr60)}
+              text={`${formatNumber(run.hrr60)} bpm`}
               bands={HRR60_BANDS}
               max={HRR60_SCALE_MAX}
             />

@@ -379,6 +379,21 @@ export function recoveryDayRows(runs) {
   }));
 }
 
+/** One row per day with a measured long run; two on a day are averaged. */
+export function driftDayRows(runs) {
+  const byDay = new Map();
+  for (const run of runs) {
+    if (run.reason || !run.date) continue;
+    if (!byDay.has(run.date)) byDay.set(run.date, []);
+    byDay.get(run.date).push(run);
+  }
+  return [...byDay.entries()].map(([day, list]) => ({
+    x: parseIsoDate(day),
+    y: meanOfLast(list.map((run) => run.drift_percent), list.length),
+    minutes: list.map((run) => run.minutes),
+  }));
+}
+
 /** Timed periods as lane spans, in minutes since midnight. */
 export function periodSpans(periods, detail) {
   return periods

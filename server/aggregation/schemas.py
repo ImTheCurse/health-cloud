@@ -10,7 +10,7 @@ import datetime as dt
 
 from pydantic import BaseModel
 
-from server.aggregation.const import NotMeasured, Resolution
+from server.aggregation.const import NoDrift, NotMeasured, Resolution
 
 Number = int | float
 
@@ -190,6 +190,44 @@ class ExerciseRecovery(BaseModel):
     data_type: str
     unit: str
     runs: list[RunRecovery]
+
+
+class DriftHalf(BaseModel):
+    """The averages over one half of a run, after its warm-up."""
+
+    bpm: Number
+    pace_minutes_per_km: Number
+
+
+class DriftPoint(BaseModel):
+    """Beats per metre around one moment, as a percentage over the first half's."""
+
+    minute: Number
+    percent: Number
+
+
+class RunDrift(BaseModel):
+    """How much more each metre cost in the second half of a long run.
+
+    ``reason`` says why a run has no ``drift_percent``; its halves and curve are
+    then empty too.
+    """
+
+    date: dt.date | None
+    start: dt.datetime | None
+    minutes: Number
+    drift_percent: Number | None
+    half_at_minute: Number | None
+    first: DriftHalf | None
+    second: DriftHalf | None
+    reason: NoDrift | None
+    curve: list[DriftPoint]
+
+
+class ExerciseDrift(BaseModel):
+    data_type: str
+    unit: str
+    runs: list[RunDrift]
 
 
 class NutritionEntry(BaseModel):

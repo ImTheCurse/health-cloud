@@ -8,6 +8,7 @@ import Sleep from "./Sleep.jsx";
 const EXERCISE_SECTIONS = [
   { id: "sessions", label: "Sessions" },
   { id: "recovery", label: "Recovery" },
+  { id: "drift", label: "Drift" },
 ];
 
 /**

@@ -224,6 +224,16 @@ export const EXPLAIN = {
       { heading: "The rating", text: "On a single day, HRR60 is placed on a scale: poor up to 12 bpm, good from 13, excellent from 25 and superior from 35. There is no agreed standard. A fall of 12 bpm or less is the usual cutoff for a low result in clinical studies, 15 to 25 is often quoted as average, and the superior cutoff is only a rough guide." },
     ],
   },
+  drift: {
+    title: "Heart-rate drift",
+    sections: [
+      what("How many more heartbeats each metre costs in the second half of a long run than in the first. At a steady pace, 160 bpm rising to 168 is 5% drift."),
+      how("The first 10 minutes are left out while your heart rate is still rising, and the rest is split into two equal halves. Only runs of 45 minutes or more count. A run is left out if more than 10% of it was not running, if its pace changed a lot, or if data is missing."),
+      better("Lower is better: it means your endurance held up at that pace. Heat, hills, thirst and a hard pace all raise it, so compare similar runs. A figure below zero means the second half was cheaper."),
+      { heading: "The lines on a single day", text: "The solid line is heartbeats per metre, one point every 5 minutes, as a percentage above or below your first-half average. The grey dashed line is that first-half average, so it always sits at 0%. The orange dashed line is the second-half average, and its height is your drift." },
+      { heading: "The rating", text: "On a single day, drift is placed on a scale: steady under 5%, some drift from 5 to 10%, high above that. These are coaching rules of thumb for steady, easy-effort runs, not a medical or research standard." },
+    ],
+  },
   weeklyDistance: {
     title: "Weekly distance",
     sections: [

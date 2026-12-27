@@ -10,12 +10,15 @@ import { ROUTES } from "../routes.js";
 import { CHART } from "../theme.js";
 import { useData } from "../useData.js";
 import { BarsCard } from "./common.jsx";
+import Drift from "./Drift.jsx";
 import Recovery from "./Recovery.jsx";
 import Running from "./Running.jsx";
 import { useTypeColors } from "./view.js";
 
 export default function Exercise({ view, section }) {
-  return section === "recovery" ? <Recovery view={view} /> : <Sessions view={view} />;
+  if (section === "recovery") return <Recovery view={view} />;
+  if (section === "drift") return <Drift view={view} />;
+  return <Sessions view={view} />;
 }
 
 function Sessions({ view }) {
