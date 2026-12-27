@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import Card from "../Card.jsx";
+import { usePreview } from "../chartMode.js";
 import Bars from "../charts/Bars.jsx";
 import DayHeatmap from "../charts/DayHeatmap.jsx";
 import Lanes from "../charts/Lanes.jsx";
@@ -58,11 +59,6 @@ export default function Activity({ view }) {
   const zoneMinutes = useData(...routes.zoneMinutes);
   const sedentary = useData(...routes.sedentary);
 
-  const stepTotal = useMemo(
-    () => (steps.data?.buckets ?? []).reduce((sum, bucket) => sum + bucket.total, 0),
-    [steps.data],
-  );
-
   const levelCard =
     view.mode === "range" ? (
       <LevelCard state={level} view={view} />
@@ -98,7 +94,8 @@ export default function Activity({ view }) {
     ) : (
       <RunningTotalCard
         title="Steps"
-        note={`${formatNumber(stepTotal)} in total, building up through the day.`}
+        note="Building up through the day."
+        amount="steps"
         explain="steps"
         state={steps}
         view={view}
@@ -137,7 +134,7 @@ export default function Activity({ view }) {
         {zoneCard}
         <Card
           title="Sitting still"
-          note={day ? `${formatMinutes(day.minutes)} in idle periods. Hover a block for its times.` : undefined}
+          note="Hover a block for its times."
           explain="sedentary"
           states={[sedentary]}
           empty={!day || day.periods.length === 0}
@@ -150,7 +147,9 @@ export default function Activity({ view }) {
           title="That day"
           explain="floors"
           states={[floors]}
-          items={[{ label: "Floors climbed", value: floors.data?.readings?.[0]?.values.count ?? null }]}
+          items={[
+            { label: "Floors climbed", value: floors.data?.readings?.[0]?.values.count ?? null, color: CHART.floors },
+          ]}
           emptyText="No floors recorded."
         />
       </>
@@ -261,7 +260,7 @@ function RollingLine(points) {
  * days over a range. The bucket's own amount shows on hover. No reference
  * lines: the average or maximum of a running total means nothing.
  */
-function RunningTotalCard({ title, note, explain, state, view, scale = 1, digits = 0, unit = "", color }) {
+function RunningTotalCard({ title, note, explain, state, view, scale = 1, digits = 0, unit = "", amount, color }) {
   const { from, to } = useBounds(view);
   const rows = useMemo(
     () => (state.data ? sumRows(state.data, view.start, view.end, view.resolution, scale) : []),
@@ -275,7 +274,16 @@ function RunningTotalCard({ title, note, explain, state, view, scale = 1, digits
     return point?.amount ? `+${formatNumber(point.amount, digits)}${unit} in this ${view.resolution === "1d" ? "day" : "bucket"}` : null;
   };
   return (
-    <Card title={title} note={note} explain={explain} states={[state]} empty={!hasBuckets(state.data)}>
+    <Card
+      title={title}
+      note={note}
+      explain={explain}
+      states={[state]}
+      empty={!hasBuckets(state.data)}
+      results={!hasBuckets(state.data) ? [] : [
+        { label: "Total", value: `${formatNumber(rows.reduce((sum, row) => sum + row.value, 0), digits)}${unit}`, detail: amount, color },
+      ]}
+    >
       <TimeLine
         series={series}
         from={from}
@@ -377,7 +385,7 @@ function FloorsCard({ state, view }) {
         .map((row) => ({ x: row.x, y: row.value, day: row.day })),
     [state.data, view.start, view.end],
   );
-  const axis = timeAxis(from, to);
+  const axis = timeAxis(from, to, usePreview());
   return (
     <Card
       title="Floors"

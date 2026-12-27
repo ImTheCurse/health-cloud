@@ -11,6 +11,7 @@ import CardLoading from "./CardLoading.jsx";
 import { scaledHeight, useChartMode } from "./chartMode.js";
 import ChartBoundary from "./ChartBoundary.jsx";
 import { EXPLAIN } from "./explain.js";
+import Results from "./Results.jsx";
 
 /**
  * One chart: title, a legend whose entries switch series on and off, a "Learn
@@ -19,6 +20,8 @@ import { EXPLAIN } from "./explain.js";
  *
  * - `states`: every `useData` result the chart draws from.
  * - `legend`: `[{ id, label, color, shape }]`; with `onToggle`, entries are buttons.
+ * - `results`: the chart's headline results, as `Results` items. Shown even where
+ *   the chart is empty, so leave them out if they come from the same data.
  * - `explain`: a key into `EXPLAIN`, and the card's name for its detail page.
  *
  * As a preview it drops the note, toolbar, legend and "Learn more", draws
@@ -33,6 +36,7 @@ export default function Card({
   onToggle,
   explain,
   toolbar,
+  results = [],
   states = [],
   empty = false,
   emptyText = "Nothing recorded in this range.",
@@ -71,6 +75,7 @@ export default function Card({
           )}
         </div>
         {note && !preview && <p className="card-note">{note}</p>}
+        {!failed && !loading && results.length > 0 && <Results items={results} />}
         {showBody && !preview && toolbar}
         {showBody && !preview && legend && legend.length > 0 && (
           <Legend items={legend} hidden={hidden} onToggle={onToggle} />

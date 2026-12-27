@@ -15,6 +15,7 @@ import { REFERENCE_KEYS } from "../charts/stats.js";
 import TimeLine from "../charts/TimeLine.jsx";
 import { datesBetween } from "../dates.js";
 import { PERSONAL } from "../explain.js";
+import Results from "../Results.jsx";
 import { formatMinutes, formatNumber } from "../format.js";
 import {
   categoryLanes,
@@ -62,7 +63,7 @@ function usePersonal(personal, state, view, values) {
 }
 
 /** The mean of each bucket as a line; the bucket's range shows on hover. */
-export function StatCard({ title, note, explain, state, view, unit = "", digits = 0, bands, color, wide = false, personal }) {
+export function StatCard({ title, note, explain, state, view, results, unit = "", digits = 0, bands, color, wide = false, personal }) {
   const { from, to } = useBounds(view);
   const [hidden, toggle] = useHidden();
   const rows = useMemo(
@@ -87,6 +88,7 @@ export function StatCard({ title, note, explain, state, view, unit = "", digits 
       title={title}
       note={note}
       explain={explain}
+      results={results}
       states={[state]}
       empty={!hasBuckets(state.data)}
       legend={legendOf(series, ranges)}
@@ -399,19 +401,12 @@ export function Figures({ title, note, explain, states = [], items, emptyText })
       emptyText={emptyText}
       height="auto"
     >
-      <dl className="figures">
-        {shown.map((item) => (
-          <div key={item.label}>
-            <dt>{item.label}</dt>
-            <dd>
-              <span className="figure">
-                {typeof item.value === "number" ? formatNumber(item.value, item.digits ?? 0) : item.value}
-              </span>
-              {item.unit && <span className="figure-unit"> {item.unit}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <Results
+        items={shown.map(({ label, value, unit, digits = 0, detail, color }) => {
+          const printed = typeof value === "number" ? formatNumber(value, digits) : value;
+          return { label, value: unit ? `${printed}${unit === "%" ? "" : " "}${unit}` : printed, detail, color };
+        })}
+      />
     </Card>
   );
 }

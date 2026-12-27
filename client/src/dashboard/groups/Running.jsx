@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import Card from "../Card.jsx";
+import { usePreview } from "../chartMode.js";
 import { timeAxis } from "../charts/axis.js";
 import Bars from "../charts/Bars.jsx";
 import Scatter from "../charts/Scatter.jsx";
@@ -90,7 +91,7 @@ function PaceTrend({ state, runs, view }) {
     [runs],
   );
   const trend = useMemo(() => rollingMean(points, TREND_WINDOW), [points]);
-  const axis = timeAxis(from, to);
+  const axis = timeAxis(from, to, usePreview());
   return (
     <Card
       title="Pace"

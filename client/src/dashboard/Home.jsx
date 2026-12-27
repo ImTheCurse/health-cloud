@@ -128,7 +128,7 @@ const RECOVERY = [
     format: number(1, "%"),
     better: "up",
     group: "breathing",
-    focus: "oxygenNightly",
+    focus: "oxygen",
   },
 ];
 

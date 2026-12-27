@@ -7,9 +7,10 @@ import { REFERENCE_KEYS } from "../charts/stats.js";
 import TimeLine from "../charts/TimeLine.jsx";
 import { parseLocal } from "../dates.js";
 import { formatNumber, formatTime } from "../format.js";
+import Results from "../Results.jsx";
 import { ROUTES } from "../routes.js";
 import { meanOfLast, recoveryDayRows } from "../series.js";
-import { CHART, OTHER, RATING, SERIES } from "../theme.js";
+import { CHART, OTHER, RATING, SERIES, WHOLE } from "../theme.js";
 import { useData } from "../useData.js";
 import { useHidden } from "../useHidden.js";
 import { useBounds } from "./view.js";
@@ -73,7 +74,16 @@ function RecoveryTrend({ state, runs, view }) {
   return (
     <Card
       title="Heart-rate recovery"
-      note={`How far heart rate fell 60 and 120 seconds after each run, by day. ${measured.length} of ${runs.length} runs could be measured.`}
+      note="How far heart rate fell 60 and 120 seconds after each run, by day."
+      results={measured.length === 0 ? [] : [
+        ...LINES.map((line) => ({
+          label: line.label,
+          value: `${formatNumber(meanOfLast(measured.map((run) => run[line.id]), FIGURE_RUNS))} bpm`,
+          detail: `mean of last ${FIGURE_RUNS} runs`,
+          color: line.color,
+        })),
+        { label: "Measured", value: `${measured.length} of ${runs.length}`, detail: "runs", color: WHOLE },
+      ]}
       explain="recovery"
       states={[state]}
       empty={measured.length === 0}
@@ -87,22 +97,6 @@ function RecoveryTrend({ state, runs, view }) {
       wide
     >
       <div className="recovery">
-        <dl className="figures">
-          {LINES.map((line) => (
-            <div key={line.id}>
-              <dt>
-                <span className="swatch line" style={{ "--swatch": line.color }} aria-hidden="true" />{" "}
-                {line.label}, mean of last {FIGURE_RUNS}
-              </dt>
-              <dd>
-                <span className="figure">
-                  {formatNumber(meanOfLast(measured.map((run) => run[line.id]), FIGURE_RUNS))}
-                </span>
-                <span className="figure-unit"> bpm</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
         <div className="recovery-chart">
           <TimeLine
             series={series}
@@ -125,13 +119,27 @@ function runTime(run) {
   return run.start ? formatTime(parseLocal(run.start)) : "Run";
 }
 
+const seriesColor = (index) => SERIES[index] ?? OTHER;
+
+/** One run's results; its first box is in the colour of its curve. */
+function runResults(run, color) {
+  const fall = (value) => (value === null ? "–" : `${formatNumber(value)} bpm`);
+  return [
+    { label: "Run", value: runTime(run), detail: "started", color },
+    { label: "HRR60", value: fall(run.hrr60), detail: "drop in 60 s", color: CHART.hrr60 },
+    { label: "HRR120", value: fall(run.hrr120), detail: "drop in 120 s", color: CHART.hrr120 },
+    { label: "Heart rate at stop", value: `${formatNumber(run.end_bpm)} bpm` },
+  ];
+}
+
 function DayCurves({ state, runs }) {
   const measured = useMemo(() => runs.filter((run) => !run.reason), [runs]);
+  const unmeasured = runs.filter((run) => run.reason);
   const series = useMemo(
     () =>
       measured.map((run, index) => ({
         id: `${runTime(run)} run`,
-        color: SERIES[index] ?? OTHER,
+        color: seriesColor(index),
         points: run.curve.map((point) => ({ x: point.seconds, y: point.bpm })),
       })),
     [measured],
@@ -149,16 +157,18 @@ function DayCurves({ state, runs }) {
       wide
     >
       <div className="recovery">
-        <ul className="recovery-runs">
-          {runs.map((run, index) => (
-            <li key={`${run.start}-${index}`}>
-              <b>{runTime(run)}</b>{" "}
-              {run.reason
-                ? `Not measured: ${REASONS[run.reason] ?? "unknown reason"}`
-                : `HRR60 ${formatNumber(run.hrr60)} · HRR120 ${formatNumber(run.hrr120)} · ended at ${formatNumber(run.end_bpm)} bpm`}
-            </li>
-          ))}
-        </ul>
+        {measured.map((run, index) => (
+          <Results key={`${run.start}-${index}`} items={runResults(run, seriesColor(index))} />
+        ))}
+        {unmeasured.length > 0 && (
+          <ul className="recovery-runs">
+            {unmeasured.map((run, index) => (
+              <li key={`${run.start}-${index}`}>
+                <b>{runTime(run)}</b> Not measured: {REASONS[run.reason] ?? "unknown reason"}
+              </li>
+            ))}
+          </ul>
+        )}
         {measured.length > 0 && (
           <div className="recovery-chart">
             <RecoveryCurve series={series} />
@@ -169,9 +179,8 @@ function DayCurves({ state, runs }) {
           .map((run, index) => (
             <RatingBar
               key={`${run.start}-${index}`}
-              label={`${runTime(run)} run, HRR60`}
+              label={measured.length > 1 ? `${runTime(run)} run, HRR60 rating` : "HRR60 rating"}
               value={Math.round(run.hrr60)}
-              text={`${formatNumber(run.hrr60)} bpm`}
               bands={HRR60_BANDS}
               max={HRR60_SCALE_MAX}
             />

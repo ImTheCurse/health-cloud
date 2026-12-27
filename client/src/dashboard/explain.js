@@ -116,6 +116,7 @@ export const EXPLAIN = {
     sections: [
       what("SpO₂: the percentage of your blood's haemoglobin carrying oxygen."),
       how("Read optically with red and infrared light, mostly during sleep when you are still."),
+      { heading: "Spread", text: "How far the night's readings strayed from their average (the standard deviation). At an average of 96% with a spread of ±1%, most readings were between 95 and 97%. Smaller means steadier." },
       better("Higher is better; 95–100% is typical for healthy adults at sea level. Brief dips in sleep happen. Repeated drops below about 90% are worth raising with a doctor."),
     ],
   },

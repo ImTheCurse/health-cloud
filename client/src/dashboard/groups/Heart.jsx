@@ -93,12 +93,19 @@ export default function Heart({ view }) {
           title="That day"
           states={[resting, variabilityDaily]}
           items={[
-            { label: "Resting heart rate", value: latestReading(resting.data, "bpm"), unit: "bpm" },
-            { label: "Nightly HRV", value: latestReading(variabilityDaily.data, "average_ms"), unit: "ms", digits: 1 },
+            { label: "Resting heart rate", value: latestReading(resting.data, "bpm"), unit: "bpm", color: CHART.resting },
+            {
+              label: "Nightly HRV",
+              value: latestReading(variabilityDaily.data, "average_ms"),
+              unit: "ms",
+              digits: 1,
+              color: CHART.nightlyHrv,
+            },
             {
               label: "Non-REM heart rate",
               value: latestReading(variabilityDaily.data, "non_rem_heart_rate_bpm"),
               unit: "bpm",
+              color: CHART.nonRemHeartRate,
             },
           ]}
         />
@@ -171,7 +178,8 @@ export default function Heart({ view }) {
         items={zoneLimits.map((zone) => ({
           label: humanize(zone.zone),
           value: `${zone.min_bpm ?? "…"}–${zone.max_bpm ?? "…"}`,
-          unit: "bpm",
+          detail: "bpm",
+          color: ZONE[zone.zone],
         }))}
       />
     </>

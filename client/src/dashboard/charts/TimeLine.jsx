@@ -112,7 +112,7 @@ export default function TimeLine({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bands, stepColors, stats, extremes, hidden, primary, digits, unit, ranges, outside]);
 
-  const axis = timeAxis(from, to);
+  const axis = timeAxis(from, to, preview);
 
   return (
     <ResponsiveLine

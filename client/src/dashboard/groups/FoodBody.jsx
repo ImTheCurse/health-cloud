@@ -32,7 +32,7 @@ export default function FoodBody({ view }) {
           explain="energy"
           states={[nutrition, hydration]}
           items={[
-            { label: "Energy", value: day?.kcal ?? null, unit: "kcal" },
+            { label: "Energy", value: day?.kcal ?? null, unit: "kcal", color: CHART.energy },
             ...Object.entries(day?.grams ?? {}).map(([name, grams]) => ({
               label: humanize(name),
               value: grams,
@@ -43,6 +43,7 @@ export default function FoodBody({ view }) {
               value: hydration.data?.days?.[0] ? hydration.data.days[0].milliliters / 1000 : null,
               unit: "L",
               digits: 2,
+              color: CHART.water,
             },
           ]}
           emptyText="Nothing logged on this day."
@@ -90,7 +91,7 @@ export default function FoodBody({ view }) {
         title="Height"
         explain="height"
         states={[height]}
-        items={[{ label: "Latest", value: latestReading(height.data, "meters"), unit: "m", digits: 2 }]}
+        items={[{ label: "Latest", value: latestReading(height.data, "meters"), unit: "m", digits: 2, color: CHART.height }]}
         emptyText="No height recorded in this range."
       />
     </>
