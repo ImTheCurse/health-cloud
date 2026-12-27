@@ -112,9 +112,15 @@ pulled.
 
 ### Images and updates
 
-- **Published to GHCR by CI** once the test jobs pass, `linux/amd64` only. A
-  push to `main` publishes `sha-<short>`; a hand-cut `vX.Y.Z` tag publishes
-  `X.Y.Z`, `X.Y` and `latest`.
+- **Published to GHCR by CI** once the test jobs pass, `linux/amd64` only, as
+  `X.Y.Z`, `X.Y` and `latest`. Only a release publishes.
+- **Every merge to `main` is a release** (`.github/scripts/release.sh`): the next
+  patch, whose number never rolls over by itself, or the step a `minor` or
+  `major` label on the pull request asks for. Documentation-only merges get no
+  version. Tagging and publishing share one workflow run, because a tag pushed
+  with `GITHUB_TOKEN` starts no other. Merging therefore deploys: a change to
+  the compose file or a new required setting must reach the server **before**
+  the merge.
 - **The server follows `latest`** with a timer that runs
   `docker compose pull && docker compose up -d`, which recreates only the
   services whose image changed. Each update costs a few seconds of downtime;

@@ -289,16 +289,13 @@ counted.
 
 ### Images and releases
 
-CI publishes the images to GHCR once the tests pass:
+CI publishes each release's images to GHCR as `X.Y.Z`, `X.Y` and `latest`, once
+the tests pass.
 
-- a push to `main` publishes `sha-<short>`;
-- a `vX.Y.Z` tag publishes `X.Y.Z`, `X.Y` and `latest`.
-
-Releases are tagged by hand:
-
-```bash
-git tag v0.1.0 && git push origin v0.1.0
-```
+Every merge to `main` is released: CI tags it with the next patch version
+(`v0.1.9`, then `v0.1.10`). A `minor` or `major` label on the pull request asks
+for a bigger step instead, and a merge that changes only documentation is not
+released. A `vX.Y.Z` tag pushed by hand still publishes that version.
 
 `APP_VERSION` selects the tag Compose runs; it defaults to `dev`, the tag a
 local build produces. A deployment that follows releases sets
