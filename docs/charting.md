@@ -224,8 +224,9 @@ No `group` is the home page; no `day` is today.
 
 ### Breathing & oxygen
 
-- **Blood oxygen:** bucket mean as a line. On a day, the night's average and its
-  spread (standard deviation) are in boxes above.
+- **Blood oxygen:** bucket mean as a line. On a day, the night's average, its
+  spread (standard deviation) and the breathing rate are in boxes above, all in
+  this one card.
 - **Nightly blood oxygen:** Google's nightly average; the lower and upper bound
   show on hover.
 - **Breathing rate:** one line, a figure a day.
