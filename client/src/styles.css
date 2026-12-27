@@ -794,8 +794,29 @@ code {
   color: var(--ink-soft);
 }
 
+.rating-labels > span {
+  padding-right: 0.5rem;
+}
+
 .rating-labels small {
   display: block;
+}
+
+.norm-ask {
+  /* Above the preview's click area, so the button works there too. */
+  position: relative;
+  z-index: 3;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.profile p {
+  margin: 0 0 1.25rem;
+}
+
+.profile .aside {
+  margin: 1.25rem 0 0;
 }
 
 .results {
@@ -1178,6 +1199,20 @@ code {
   .cards.preview > .card:only-child {
     grid-column: 1 / -1;
   }
+}
+
+/* Full-width cards, then a row the rest share equally. */
+.card-rows {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
 }
 
 .cards.detail {

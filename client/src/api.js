@@ -53,3 +53,21 @@ export function startBackfill() {
 export function fetchBackfill(runId) {
   return request(`/backfill/${encodeURIComponent(runId)}`);
 }
+
+/** The birth year and sex on record: `{ profile }`, null while not given. */
+export function fetchProfile() {
+  return request("/profile");
+}
+
+/** Stores `{ birth_year, sex }`, replacing what was there. */
+export function saveProfile(answers) {
+  return request("/profile", {
+    method: "PUT",
+    headers: { ...CHANGES, "Content-Type": "application/json" },
+    body: JSON.stringify(answers),
+  });
+}
+
+export function deleteProfile() {
+  return request("/profile", { method: "DELETE", headers: CHANGES });
+}

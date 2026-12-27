@@ -182,6 +182,8 @@ No `group` is the home page; no `day` is today.
   and an edge in the chart's colour for it, never in the note or a line of text.
   A figure appears once per card, so the legend and rating bar do not repeat it.
   Previews keep the boxes. Home tiles and tables have their own form.
+- **Normal ranges:** on a day, a figure with a published normal range is placed on
+  a display-only scale below its boxes. See [Normal ranges](#normal-ranges).
 - **Time labels thin out with the space:** previews label every 6 hours or every
   second day where the chart page labels every 3 hours or every day, and
   [Lanes](#lanes) go from 3 to 6 to 12 hours by their own width.
@@ -220,7 +222,8 @@ No `group` is the home page; no `day` is today.
 - **Breathing rate in sleep:** the whole night and each stage, stages in their
   stage colours.
 - **On a day:** a step line through the stages, each stretch in its stage
-  colour, plus that night's summary figures.
+  colour, across the whole row. That night's summary figures and its breathing and
+  temperature share the row below.
 
 ### Breathing & oxygen
 
@@ -338,6 +341,38 @@ How drift is calculated is in
 
 - **Energy eaten**, **water:** bars. **VO₂ max**, **run VO₂ max:** lines.
   **Height:** a figure. **On a day:** totals, macros and the food log.
+
+### Normal ranges
+
+Day view only, in the style of the Recovery and Drift scales: named bands, a
+marker in the colour of its band, and no repeat of the figure itself. The ranges
+are in `norms.js`.
+
+| Figure | Card | Bands | Source |
+| --- | --- | --- | --- |
+| Blood oxygen | Blood oxygen and breathing | low under 90%, slightly low to 95%, normal above | general adult range at sea level |
+| Breathing rate | Blood oxygen and breathing | low under 12, normal 12–15, above normal over 15 | chosen; stricter than the 11.8–19.2 that held 90% of Fitbit users in sleep [1] |
+| Resting heart rate | That day | superior, excellent, good, fair, poor, lower being better: cut at the 5th, 25th, 75th and 95th percentiles, by age and sex | NHANES 1999–2008 [2] |
+| Nightly HRV | That day | low, normal, above normal: normal is the 25th to 75th percentile, by age and sex | Fitbit users at 6–7 am [3] |
+| Time asleep | The night | short under 6 h, slightly short to 7 h, recommended 7–9 h (7–8 h from 65), long above | National Sleep Foundation [4] |
+
+- **Age and sex** come from the profile the dashboard asks for in a pop-up each
+  time it opens, until they are given. Until then, the three figures that need
+  them show an "Add your details" button. "Profile" in the account strip changes
+  or deletes them.
+- **Prefer not to say** uses limits wide enough for both sexes. No range is shown
+  for an age the source does not cover, except HRV, whose table runs from 20 to
+  60 and uses the nearest age beyond that.
+- **Limits of the sources:** the NHANES pulse was taken awake and seated, so a
+  watch usually reads lower. The HRV table is from the study's preprint, measured
+  over one hour of the morning and not the whole night. "Learn more" says both.
+- **Left out:** oxygen spread, which has no accepted normal range, and skin
+  temperature, which is read against its own baseline.
+
+1. Natarajan et al. 2021, [Measurement of respiratory rate using wearable devices](https://www.nature.com/articles/s41746-021-00493-6)
+2. NCHS report 41, [Resting pulse rate reference data](https://www.cdc.gov/nchs/data/nhsr/nhsr041.pdf), tables 2 and 3
+3. Natarajan et al. 2019, [Heart rate variability with photoplethysmography in 8 million individuals](https://www.biorxiv.org/content/10.1101/772285v1), table S2
+4. Hirshkowitz et al. 2015, [National Sleep Foundation's sleep duration recommendations](https://pubmed.ncbi.nlm.nih.gov/29073412/)
 
 ### Lanes
 

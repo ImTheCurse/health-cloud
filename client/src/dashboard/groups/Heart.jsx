@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { formatNumber, humanize } from "../format.js";
+import NormBars from "../NormBars.jsx";
 import { ROUTES } from "../routes.js";
 import { CHART, ZONE } from "../theme.js";
 import { useData } from "../useData.js";
@@ -91,6 +92,17 @@ export default function Heart({ view }) {
         {zoneCard}
         <Figures
           title="That day"
+          explain="heartDay"
+          footer={
+            <NormBars
+              day={view.start}
+              values={{
+                resting: latestReading(resting.data, "bpm"),
+                hrv: latestReading(variabilityDaily.data, "average_ms"),
+              }}
+            />
+          }
+          wide
           states={[resting, variabilityDaily]}
           items={[
             { label: "Resting heart rate", value: latestReading(resting.data, "bpm"), unit: "bpm", color: CHART.resting },

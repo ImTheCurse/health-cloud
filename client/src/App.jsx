@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import BackfillButton from "./BackfillButton.jsx";
+import ProfileDialog from "./ProfileDialog.jsx";
 import SignalField from "./SignalField.jsx";
-import { API_BASE, connectUrl, fetchAccount, signOut } from "./api.js";
+import { API_BASE, connectUrl, fetchAccount, fetchProfile, signOut } from "./api.js";
 import Dashboard from "./dashboard/Dashboard.jsx";
+import { ProfileContext } from "./dashboard/profileContext.js";
 
 const LOADING = "loading";
 const DISCONNECTED = "disconnected";
@@ -13,6 +15,8 @@ const UNREACHABLE = "unreachable";
 export default function App() {
   const [state, setState] = useState(LOADING);
   const [account, setAccount] = useState(null);
+  const [profile, setProfile] = useState(undefined);
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -28,11 +32,33 @@ export default function App() {
     load();
   }, [load]);
 
+  // Asks each time the app opens until the details are given. The dashboard
+  // works without them, so a failed read only leaves the comparisons out.
+  const userId = account?.health_user_id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let cancelled = false;
+    fetchProfile()
+      .then((answer) => {
+        if (cancelled || !answer) return;
+        setProfile(answer.profile);
+        setAsking(answer.profile === null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const profileContext = useMemo(() => ({ profile, ask: () => setAsking(true) }), [profile]);
+
   const connect = () => window.location.assign(connectUrl);
 
   const disconnect = async () => {
     await signOut();
     setAccount(null);
+    setProfile(undefined);
+    setAsking(false);
     setState(DISCONNECTED);
   };
 
@@ -43,7 +69,12 @@ export default function App() {
       <header className="masthead">
         <span className="wordmark">health·cloud</span>
         {recording ? (
-          <AccountStrip account={account} onConnect={connect} onSignOut={disconnect} />
+          <AccountStrip
+            account={account}
+            onConnect={connect}
+            onProfile={profile === undefined ? undefined : profileContext.ask}
+            onSignOut={disconnect}
+          />
         ) : (
           <span className="state">{describeState(state, account)}</span>
         )}
@@ -80,7 +111,12 @@ export default function App() {
         </Panel>
       )}
 
-      {recording && <Dashboard />}
+      {recording && (
+        <ProfileContext value={profileContext}>
+          <Dashboard />
+          {asking && <ProfileDialog profile={profile} onChange={setProfile} onClose={() => setAsking(false)} />}
+        </ProfileContext>
+      )}
     </main>
   );
 }
@@ -96,7 +132,7 @@ function Panel({ title, children }) {
 
 // The account, reduced to one line above the dashboard: who is signed in, how
 // long until Google needs consent again, and the two things to do about it.
-function AccountStrip({ account, onConnect, onSignOut }) {
+function AccountStrip({ account, onConnect, onProfile, onSignOut }) {
   const days = account.days_until_reconsent;
   const expiring = account.needs_reconsent || days < 2;
 
@@ -119,6 +155,11 @@ function AccountStrip({ account, onConnect, onSignOut }) {
         {account.needs_reconsent ? "Reconnect" : "Renew"}
       </button>
       {!account.needs_reconsent && <BackfillButton />}
+      {onProfile && (
+        <button type="button" className="link" onClick={onProfile}>
+          Profile
+        </button>
+      )}
       <button type="button" className="link" onClick={onSignOut}>
         Sign out
       </button>

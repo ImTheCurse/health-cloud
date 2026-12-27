@@ -63,7 +63,7 @@ function usePersonal(personal, state, view, values) {
 }
 
 /** The mean of each bucket as a line; the bucket's range shows on hover. */
-export function StatCard({ title, note, explain, state, view, results, unit = "", digits = 0, bands, color, wide = false, personal }) {
+export function StatCard({ title, note, explain, state, view, results, footer, unit = "", digits = 0, bands, color, wide = false, personal }) {
   const { from, to } = useBounds(view);
   const [hidden, toggle] = useHidden();
   const rows = useMemo(
@@ -89,6 +89,7 @@ export function StatCard({ title, note, explain, state, view, results, unit = ""
       note={note}
       explain={explain}
       results={results}
+      footer={footer}
       states={[state]}
       empty={!hasBuckets(state.data)}
       legend={legendOf(series, ranges)}
@@ -389,7 +390,7 @@ export function HeatmapCard({ title, note, explain, state, view, pick, format })
 }
 
 /** A few headline values in a row, for a single day or the latest reading. */
-export function Figures({ title, note, explain, states = [], items, emptyText }) {
+export function Figures({ title, note, explain, states = [], items, footer, emptyText, wide }) {
   const shown = items.filter((item) => item.value !== null && item.value !== undefined);
   return (
     <Card
@@ -399,7 +400,9 @@ export function Figures({ title, note, explain, states = [], items, emptyText })
       states={states}
       empty={shown.length === 0}
       emptyText={emptyText}
+      footer={footer}
       height="auto"
+      wide={wide}
     >
       <Results
         items={shown.map(({ label, value, unit, digits = 0, detail, color }) => {

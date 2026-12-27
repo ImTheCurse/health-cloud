@@ -13,6 +13,10 @@ Tables:
 
 - `users` — keyed on `healthUserId`, holds encrypted tokens, scopes, consent
   timestamps.
+- `profiles` — a user's birth year and sex, given in the dashboard so figures can
+  be compared with people like them. Google's API has no field for sex. No row
+  means not asked or not answered yet. A table of its own, because `create_all()`
+  does not add columns to `users`.
 - `raw_notifications` — append-only audit log of every notification received.
   Never used to decide whether to fetch.
 - `observation_time_intervals`, `observation_sample_times`,
