@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 
 import Card from "../Card.jsx";
+import { useChartMode } from "../chartMode.js";
 import Bars from "../charts/Bars.jsx";
 import { REFERENCE_KEYS } from "../charts/stats.js";
 import TimeLine from "../charts/TimeLine.jsx";
 import { parseLocal } from "../dates.js";
 import { formatClockHours, formatMinutes, formatNumber, formatTime } from "../format.js";
+import NormBars from "../NormBars.jsx";
 import {
   allEmpty,
   hypnogramPoints,
@@ -40,10 +42,11 @@ export default function Sleep({ view }) {
   const sleep = useData(...routes.sleep);
   const temperature = useData(...routes.temperature);
   const breathing = useData(...routes.breathing);
+  const { mode } = useChartMode();
 
   if (view.mode === "day") {
     const sessions = sleep.data?.days?.flatMap((day) => day.sessions) ?? [];
-    return (
+    const stages = (
       <>
         {sessions.length === 0 && (
           <Card title="Sleep stages" explain="sleepStages" states={[sleep]} empty emptyText="No sleep ended on this day." />
@@ -51,12 +54,22 @@ export default function Sleep({ view }) {
         {sessions.map((session) => (
           <Hypnogram key={session.start} session={session} state={sleep} />
         ))}
+      </>
+    );
+    const figures = (
+      <>
         {sessions.map((session) => (
           <Figures
             key={`figures-${session.start}`}
             title={session.main_sleep ? "The night" : "Nap"}
             explain="sleep"
             states={[sleep]}
+            footer={
+              // A nap is not a night, so only the main sleep has a normal length.
+              session.main_sleep && (
+                <NormBars day={view.start} values={{ sleep: session.minutes_asleep / 60 }} />
+              )
+            }
             items={[
               { label: "Asleep", value: formatMinutes(session.minutes_asleep), color: WHOLE },
               { label: "Awake", value: formatMinutes(session.minutes_awake), color: STAGE.AWAKE },
@@ -92,6 +105,21 @@ export default function Sleep({ view }) {
           ]}
         />
       </>
+    );
+    // The chart page shows one card and must stay empty when none matches.
+    if (mode === "detail") {
+      return (
+        <>
+          {stages}
+          {figures}
+        </>
+      );
+    }
+    return (
+      <div className="card-rows">
+        {stages}
+        <div className="card-row">{figures}</div>
+      </div>
     );
   }
 

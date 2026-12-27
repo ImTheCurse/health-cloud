@@ -23,6 +23,15 @@ export const EXPLAIN = {
       better("Lower is usually better. Typical adults sit around 60–100 bpm, and fit people often lower. A rise of several beats above your own norm for a few days often comes with illness, overtraining or poor recovery."),
     ],
   },
+  heartDay: {
+    title: "The day's heart figures",
+    sections: [
+      what("Your resting heart rate, last night's heart-rate variability (HRV), and your heart rate in non-REM sleep."),
+      { heading: "Resting heart rate scale", text: "Compared with US adults of your age and sex. Lower is better: superior is the lowest 5% of them, excellent the rest of the lowest quarter, good the middle half, fair most of the highest quarter, and poor the highest 5%. They were measured awake and sitting, so a watch, which reads mostly in sleep, usually comes out lower and rates a little better than it should. A low rate with dizziness or fainting is worth raising with a doctor." },
+      { heading: "HRV scale", text: "Compared with Fitbit users of your age and sex, measured from 6 to 7 in the morning. Normal is the middle half of them, so a quarter of healthy people read low and a quarter above. The figures run from age 20 to 60; beyond that the nearest age is used." },
+      better("A lower resting heart rate and a higher HRV are usually better. Both vary a lot between people, so a change from your own usual says more than your place on the scale."),
+    ],
+  },
   timeInZone: {
     title: "Time in heart-rate zone",
     sections: [
@@ -77,6 +86,7 @@ export const EXPLAIN = {
       what("Time asleep each night, split into deep, light and REM sleep, plus time awake in bed."),
       how("The watch infers sleep stages from movement and heart-rate patterns. It is a good estimate, not a sleep-lab measurement."),
       better("Most adults do best with 7–9 hours. Typically about 10–25% is deep sleep and 20–25% REM; most of the rest is light. Short awakenings are normal."),
+      { heading: "Time asleep scale", text: "On a single day, the night is compared with the National Sleep Foundation's recommendation: 7–9 hours for adults, 7–8 from the age of 65." },
     ],
   },
   sleepStages: {
@@ -118,7 +128,7 @@ export const EXPLAIN = {
       how("Read optically with red and infrared light, mostly during sleep when you are still."),
       { heading: "Oxygen spread", text: "How far the night's readings strayed from their average (the standard deviation). At an average of 96% with a spread of ±1%, most readings were between 95 and 97%. Smaller means steadier." },
       better("Higher is better; 95–100% is typical for healthy adults at sea level. Brief dips in sleep happen. Repeated drops below about 90% are worth raising with a doctor."),
-      { heading: "Breathing rate", text: "A single day also shows that night's breaths per minute. About 12–20 is typical at rest; a change from your own steady rate says more than the number itself." },
+      { heading: "Breathing rate", text: "A single day also shows that night's breaths per minute. The scale counts 12–15 as normal, which is on the strict side: in a study of Fitbit users, 90% were between about 12 and 19 in sleep. A change from your own steady rate says more than the number itself." },
     ],
   },
   oxygenNightly: {

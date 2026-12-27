@@ -768,7 +768,7 @@ code {
   position: relative;
   gap: 2px;
   height: 10px;
-  margin: 0.75rem 0;
+  margin: 1.5rem 0 0.75rem;
 }
 
 .rating-track > span,
@@ -777,15 +777,17 @@ code {
   min-width: 0;
 }
 
+/* The arrow's tip touches the top of the bar. */
 .rating-marker {
   position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 28px;
-  border: 2px solid #ffffff;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgba(15, 28, 35, 0.4);
-  transform: translate(-50%, -50%);
+  bottom: calc(100% - 1px);
+  width: 22px;
+  height: 18px;
+  overflow: visible;
+  transform: translateX(-50%);
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 
 .rating-labels {
@@ -794,8 +796,29 @@ code {
   color: var(--ink-soft);
 }
 
+.rating-labels > span {
+  padding-right: 0.5rem;
+}
+
 .rating-labels small {
   display: block;
+}
+
+.norm-ask {
+  /* Above the preview's click area, so the button works there too. */
+  position: relative;
+  z-index: 3;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.profile p {
+  margin: 0 0 1.25rem;
+}
+
+.profile .aside {
+  margin: 1.25rem 0 0;
 }
 
 .results {
@@ -1178,6 +1201,20 @@ code {
   .cards.preview > .card:only-child {
     grid-column: 1 / -1;
   }
+}
+
+/* Full-width cards, then a row the rest share equally. */
+.card-rows {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
 }
 
 .cards.detail {

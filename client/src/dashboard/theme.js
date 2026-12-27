@@ -92,7 +92,14 @@ export const WHOLE = "#0f766e";
 export const HALF = { first: "#566871", second: "#d9480f" };
 
 // A rated scale: orange for the band to watch, then blues, deeper for better.
-export const RATING = { poor: "#e5761f", good: "#9ec5f4", excellent: "#3987e5", superior: "#184f95" };
+export const RATING = {
+  poor: "#e5761f",
+  watch: "#f2b880",
+  fair: "#d3e3f5",
+  good: "#9ec5f4",
+  excellent: "#3987e5",
+  superior: "#184f95",
+};
 
 export const FELL_ASLEEP = "#6250d6";
 export const WOKE_UP = "#e0a100";

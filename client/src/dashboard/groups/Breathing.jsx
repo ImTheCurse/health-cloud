@@ -1,6 +1,7 @@
 import { formatNumber } from "../format.js";
 import { ROUTES } from "../routes.js";
 import { CHART } from "../theme.js";
+import NormBars from "../NormBars.jsx";
 import { useData } from "../useData.js";
 import { ReadingBandCard, ReadingsCard, StatCard } from "./common.jsx";
 import { latestReading, useHistory } from "./view.js";
@@ -54,6 +55,15 @@ export default function Breathing({ view }) {
         digits={1}
         color={CHART.oxygen}
         results={nightResults(oxygenDaily.data, breathing.data)}
+        footer={
+          <NormBars
+            day={view.start}
+            values={{
+              oxygen: latestReading(oxygenDaily.data, "average_percent"),
+              breathing: latestReading(breathing.data, "breaths_per_minute"),
+            }}
+          />
+        }
         wide
       />
     );

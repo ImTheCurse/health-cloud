@@ -22,6 +22,7 @@ import Results from "./Results.jsx";
  * - `legend`: `[{ id, label, color, shape }]`; with `onToggle`, entries are buttons.
  * - `results`: the chart's headline results, as `Results` items. Shown even where
  *   the chart is empty, so leave them out if they come from the same data.
+ * - `footer`: shown under the chart on the same terms as `results`.
  * - `explain`: a key into `EXPLAIN`, and the card's name for its detail page.
  *
  * As a preview it drops the note, toolbar, legend and "Learn more", draws
@@ -37,6 +38,7 @@ export default function Card({
   explain,
   toolbar,
   results = [],
+  footer,
   states = [],
   empty = false,
   emptyText = "Nothing recorded in this range.",
@@ -87,6 +89,7 @@ export default function Card({
       >
         {body}
       </div>
+      {!failed && !loading && footer}
       {preview && explain && onOpen && (
         <ButtonBase className="card-open" aria-label={`Open ${title} in full`} onClick={() => onOpen(explain)} />
       )}
