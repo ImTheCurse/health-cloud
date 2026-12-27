@@ -131,17 +131,54 @@ jobs:
       # a broken import or malformed JSX before it reaches the browser.
       - run: npm run build
 
-  # Publishes the images the server runs, once the checks above have passed.
-  #   a push to main  -> sha-<short>, for trying a commit out
-  #   a vX.Y.Z tag    -> X.Y.Z, X.Y and latest; the server follows latest
-  # Releases are tagged by hand. The images are public, so nothing secret may
+  # Gives a commit on main its version once the checks above have passed: the
+  # next patch, or what a `minor` or `major` label on its pull request asks
+  # for. A documentation-only change gets none.
+  #
+  # The images are published by the job below, in this same run: a tag pushed
+  # with GITHUB_TOKEN does not start another one.
+  release:
+    needs: [backend-api, frontend-client]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One at a time, so two merges cannot claim the same version.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tag=$(.github/scripts/release.sh)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-No release: only documentation changed, or a newer version is out.}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Publishes a release's images as X.Y.Z, X.Y and latest; the server follows
+  # latest. A release is a version from the job above, or a vX.Y.Z tag pushed
+  # by hand, which skips that job. The images are public, so nothing secret may
   # reach the build context -- .dockerignore keeps it out.
   #
   # The third-party actions are pinned to commits: this job can write the
   # packages the server pulls, and a tag can be moved to point at other code.
   publish:
-    needs: [backend-api, frontend-client]
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [backend-api, frontend-client, release]
+    if: >-
+      !cancelled()
+      && needs.backend-api.result == 'success'
+      && needs.frontend-client.result == 'success'
+      && (needs.release.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -179,10 +216,9 @@ jobs:
           images: ${{ steps.name.outputs.image }}
           flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=sha,prefix=sha-,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}},value=${{ needs.release.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release.outputs.tag }}
+            type=raw,value=latest
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:

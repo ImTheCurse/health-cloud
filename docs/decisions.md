@@ -69,7 +69,7 @@ user, rather than assuming.
 - **Automatic rollback of a failed update.** The server pulls `latest` and
   recreates whatever changed; a release whose containers never become healthy
   stays broken until the previous version is pinned with `APP_VERSION`.
-  Releases are tagged by hand, so someone is around when one goes out
+  Merging to `main` releases, so someone is around when one goes out
 - **The server's updater and boot unit** live in the separate repository that
   holds the server's other services, not here: a systemd timer running
   `docker compose pull && docker compose up -d`, and a oneshot unit running
