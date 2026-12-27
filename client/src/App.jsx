@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import BackfillButton from "./BackfillButton.jsx";
 import ProfileDialog from "./ProfileDialog.jsx";
+import SideMenu from "./SideMenu.jsx";
 import SignalField from "./SignalField.jsx";
+import UserMenu from "./UserMenu.jsx";
 import { API_BASE, connectUrl, fetchAccount, fetchProfile, signOut } from "./api.js";
 import Dashboard from "./dashboard/Dashboard.jsx";
 import { ProfileContext } from "./dashboard/profileContext.js";
+import { useUrlState } from "./dashboard/useUrlState.js";
 
 const LOADING = "loading";
 const DISCONNECTED = "disconnected";
@@ -17,6 +19,7 @@ export default function App() {
   const [account, setAccount] = useState(null);
   const [profile, setProfile] = useState(undefined);
   const [asking, setAsking] = useState(false);
+  const [view, updateView] = useUrlState();
 
   const load = useCallback(async () => {
     try {
@@ -64,15 +67,22 @@ export default function App() {
 
   const recording = state === RECORDING && account;
 
+  const openPage = (group, section) =>
+    updateView({ group, section, chart: null, focus: null }, { push: true });
+
   return (
     <main className={recording ? "page wide" : "page"}>
       <header className="masthead">
-        <span className="wordmark">health·cloud</span>
+        <div className="masthead-start">
+          {recording && <SideMenu state={view} onOpen={openPage} />}
+          <span className="wordmark">health·cloud</span>
+        </div>
         {recording ? (
-          <AccountStrip
+          <UserMenu
             account={account}
+            profile={profile}
             onConnect={connect}
-            onProfile={profile === undefined ? undefined : profileContext.ask}
+            onProfile={profileContext.ask}
             onSignOut={disconnect}
           />
         ) : (
@@ -113,7 +123,7 @@ export default function App() {
 
       {recording && (
         <ProfileContext value={profileContext}>
-          <Dashboard />
+          <Dashboard state={view} update={updateView} />
           {asking && <ProfileDialog profile={profile} onChange={setProfile} onClose={() => setAsking(false)} />}
         </ProfileContext>
       )}
@@ -128,50 +138,6 @@ function Panel({ title, children }) {
       {children}
     </section>
   );
-}
-
-// The account, reduced to one line above the dashboard: who is signed in, how
-// long until Google needs consent again, and the two things to do about it.
-function AccountStrip({ account, onConnect, onProfile, onSignOut }) {
-  const days = account.days_until_reconsent;
-  const expiring = account.needs_reconsent || days < 2;
-
-  return (
-    <div className="account">
-      <span className="account-who">{account.email ?? account.health_user_id}</span>
-      <span className={expiring ? "expiring" : undefined}>
-        {account.needs_reconsent ? (
-          "Recording stopped"
-        ) : (
-          <>
-            Connection expires in <span className="figure">{Math.max(days, 0).toFixed(1)}</span> days
-          </>
-        )}
-      </span>
-      <span className="account-scopes">
-        <span className="figure">{healthScopeCount(account)}</span> read-only permissions
-      </span>
-      <button type="button" className="link" onClick={onConnect}>
-        {account.needs_reconsent ? "Reconnect" : "Renew"}
-      </button>
-      {!account.needs_reconsent && <BackfillButton />}
-      {onProfile && (
-        <button type="button" className="link" onClick={onProfile}>
-          Profile
-        </button>
-      )}
-      <button type="button" className="link" onClick={onSignOut}>
-        Sign out
-      </button>
-    </div>
-  );
-}
-
-// Google grants openid, email and profile alongside the health scopes, so the
-// raw list is longer than the data access actually granted.
-function healthScopeCount(account) {
-  return account.granted_scopes.filter((scope) => scope.includes("googlehealth"))
-    .length;
 }
 
 function describeState(state, account) {

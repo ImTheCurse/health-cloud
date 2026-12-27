@@ -7,7 +7,7 @@ import { EMPTY, nivoTheme, sequentialColor } from "../theme.js";
 
 /**
  * Hour of day across, one row per day: the daily rhythm at a glance.
- * `rows` come from `hourByDay`; colour is one hue, darker for more.
+ * `rows` come from `hourByDay`; colour is one hue, stronger for more.
  */
 export default function HourHeatmap({ rows, format, onDay }) {
   const [min, max] = useMemo(() => {

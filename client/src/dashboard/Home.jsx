@@ -352,7 +352,9 @@ function Change({ tile, summary }) {
     <Chip
       className="tile-change"
       label={label}
-      sx={{ color, bgcolor: `${color}1f`, borderColor: `${color}66` }}
+      sx={{ color, bgcolor: `color-mix(in srgb, ${color} 12%, transparent)`,
+        borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
+      }}
       variant="outlined"
     />
   );

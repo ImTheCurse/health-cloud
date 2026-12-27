@@ -134,7 +134,7 @@ function WeeklyDistance({ state, runs, view }) {
   return (
     <Card
       title="Weekly distance"
-      note="Kilometres run each week, Monday to Sunday. The dark tick is the week's longest run."
+      note="Kilometres run each week, Monday to Sunday. The tick is the week's longest run."
       explain="weeklyDistance"
       states={[state]}
       empty={runs.length === 0}

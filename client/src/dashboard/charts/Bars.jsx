@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 
 import { usePreview } from "../chartMode.js";
 import { formatDay, formatDayTime, formatNumber } from "../format.js";
-import { HOVER, nivoTheme, REFERENCE } from "../theme.js";
+import { useDarkMode } from "../../themeMode.js";
+import { HOVER, nivoTheme, REFERENCE, resolveColor, resolveTheme } from "../theme.js";
 import { barLabel, barTicks } from "./axis.js";
 import { ReferenceLines, Tag } from "./Reference.jsx";
 import { summarize } from "./stats.js";
@@ -70,6 +71,13 @@ export default function Bars({
 
   const canvas = rows.length > CANVAS_FROM;
   const Chart = canvas ? ResponsiveBarCanvas : ResponsiveBar;
+  // Read so that a canvas, whose colours are fixed once drawn, redraws when the page changes.
+  const dark = useDarkMode();
+  const theme = useMemo(
+    () => (canvas ? resolveTheme() : nivoTheme),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [canvas, dark],
+  );
   const padding = rows.length > 60 ? 0.08 : 0.25;
 
   const layers = useMemo(() => {
@@ -85,7 +93,7 @@ export default function Bars({
       data={rows}
       keys={shown.map((k) => k.key)}
       indexBy="key"
-      theme={nivoTheme}
+      theme={theme}
       margin={MARGIN}
       padding={padding}
       innerPadding={shown.length > 1 && rows.length <= 60 ? 1 : 0}
@@ -93,7 +101,8 @@ export default function Bars({
       valueScale={{ type: "linear", min: minValue, max: maxValue, reverse }}
       colors={(bar) => {
         if (spacers.includes(bar.id)) return "transparent";
-        return colorFor ? colorFor(bar) : colors[bar.id];
+        const color = colorFor ? colorFor(bar) : colors[bar.id];
+        return canvas ? resolveColor(color) : color;
       }}
       borderRadius={rows.length <= 60 ? 2 : 0}
       enableLabel={false}

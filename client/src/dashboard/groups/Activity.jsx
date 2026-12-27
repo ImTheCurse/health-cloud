@@ -26,6 +26,7 @@ import {
 } from "../series.js";
 import { ROUTES } from "../routes.js";
 import { ACTIVITY_LEVEL, AZM_ZONE, CHART, INK } from "../theme.js";
+import { useShadeWord } from "../../themeMode.js";
 import { useData } from "../useData.js";
 import { useHidden } from "../useHidden.js";
 import { CategoryCard, Figures, HeatmapCard } from "./common.jsx";
@@ -50,6 +51,7 @@ const totalOf = (bucket) => bucket.total;
 const formatSteps = (value) => `${formatNumber(value)} steps`;
 
 export default function Activity({ view }) {
+  const shade = useShadeWord();
   const routes = ROUTES.activity(view);
   const steps = useData(...routes.steps);
   const dailySteps = useData(...routes.dailySteps);
@@ -163,7 +165,7 @@ export default function Activity({ view }) {
       {view.resolution === "1h" && (
         <HeatmapCard
           title="Steps by hour"
-          note="Darker is more. Click a row to open that day."
+          note={`The ${shade}, the more steps. Click a row to open that day.`}
           explain="steps"
           state={steps}
           view={view}
@@ -181,6 +183,7 @@ export default function Activity({ view }) {
 }
 
 function CalendarCard({ state, view }) {
+  const shade = useShadeWord();
   const rows = useMemo(
     () => (state.data ? sumRows(state.data, view.start, view.end, "1d") : []),
     [state.data, view.start, view.end],
@@ -188,7 +191,7 @@ function CalendarCard({ state, view }) {
   return (
     <Card
       title="Steps calendar"
-      note="One square a day, darker for more steps."
+      note={`One square a day, ${shade} for more steps.`}
       explain="steps"
       states={[state]}
       empty={!hasBuckets(state.data)}
@@ -347,8 +350,9 @@ function LevelCard({ state, view }) {
   );
 }
 
-/** Active Zone Minutes as a zone-by-day grid, darker for more minutes. */
+/** Active Zone Minutes as a zone-by-day grid, stronger for more minutes. */
 function ZoneHeatmapCard({ state, view }) {
+  const shade = useShadeWord();
   const rows = useMemo(() => {
     if (!state.data) return [];
     const zones = presentCategories(state.data, AZM_ORDER).filter((zone) => AZM_ORDER.includes(zone));
@@ -363,7 +367,7 @@ function ZoneHeatmapCard({ state, view }) {
   return (
     <Card
       title="Active Zone Minutes"
-      note="Minutes in each zone per day, darker for more. Google counts cardio and peak minutes double."
+      note={`Minutes in each zone per day, ${shade} for more. Google counts cardio and peak minutes double.`}
       explain="azm"
       states={[state]}
       empty={!hasBuckets(state.data)}

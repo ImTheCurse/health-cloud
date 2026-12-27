@@ -19,7 +19,7 @@ import {
   STAGE_BY_LEVEL,
 } from "../series.js";
 import { ROUTES } from "../routes.js";
-import { ABOVE, BELOW, CHART, FELL_ASLEEP, STAGE, WHOLE, WOKE_UP } from "../theme.js";
+import { ABOVE, BELOW, CHART, FELL_ASLEEP, PLATE, STAGE, WHOLE, WOKE_UP } from "../theme.js";
 import { useData } from "../useData.js";
 import { useHidden } from "../useHidden.js";
 import { Figures, ReadingsCard } from "./common.jsx";
@@ -231,8 +231,8 @@ function SleepMarkers(rows) {
             const r = Math.max(3, Math.min(6, bar.width / 2.5));
             return (
               <g key={bar.key}>
-                <circle cx={x} cy={yScale(row.lead)} r={r} fill={FELL_ASLEEP} stroke="#ffffff" strokeWidth={1.5} />
-                <circle cx={x} cy={yScale(row.lead + row.asleep)} r={r} fill={WOKE_UP} stroke="#ffffff" strokeWidth={1.5} />
+                <circle cx={x} cy={yScale(row.lead)} r={r} fill={FELL_ASLEEP} stroke={PLATE} strokeWidth={1.5} />
+                <circle cx={x} cy={yScale(row.lead + row.asleep)} r={r} fill={WOKE_UP} stroke={PLATE} strokeWidth={1.5} />
               </g>
             );
           })}

@@ -96,8 +96,10 @@ class GoogleOAuthClient:
         response.raise_for_status()
         return response.json()["healthUserId"]
 
-    def identity_claims(self, credentials) -> tuple[str | None, str | None, str | None]:
-        """Read ``(sub, email, name)`` from the ID token, if one was returned.
+    def identity_claims(
+        self, credentials
+    ) -> tuple[str | None, str | None, str | None, str | None]:
+        """Read ``(sub, email, name, picture)`` from the ID token, if one was returned.
 
         Verified against Google's public keys, which also confirms the audience
         is our own client id. Returns all-None when no ID token came back, so
@@ -105,9 +107,14 @@ class GoogleOAuthClient:
         """
         raw = getattr(credentials, "id_token", None)
         if not raw:
-            return None, None, None
+            return None, None, None, None
 
         claims = id_token.verify_oauth2_token(
             raw, google_requests.Request(), self._client_id
         )
-        return claims.get("sub"), claims.get("email"), claims.get("name")
+        return (
+            claims.get("sub"),
+            claims.get("email"),
+            claims.get("name"),
+            claims.get("picture"),
+        )

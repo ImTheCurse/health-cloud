@@ -2,7 +2,7 @@ import { ResponsiveLine } from "@nivo/line";
 import { useMemo } from "react";
 
 import { formatNumber, formatSignedPercent } from "../format.js";
-import { CHART, HALF, HOVER, INK_SOFT, nivoTheme } from "../theme.js";
+import { CHART, HALF, HOVER, INK_SOFT, nivoTheme, PLATE } from "../theme.js";
 
 const MARGIN = { top: 26, right: 28, bottom: 30, left: 56 };
 
@@ -28,7 +28,7 @@ export default function DriftCurve({ run, yMin, yMax }) {
       curve="linear"
       lineWidth={2.25}
       pointSize={7}
-      pointColor="#ffffff"
+      pointColor={PLATE}
       pointBorderWidth={2}
       pointBorderColor={{ from: "seriesColor" }}
       enableGridX={false}

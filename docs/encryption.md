@@ -54,6 +54,7 @@ Every **value**; none of the **structure**.
 | `session_segments.value` — zlib, then encrypted | `session_segments`: `session_id`, `segment_type` and its times |
 | `raw_notifications.body` — zlib, then encrypted | `raw_notifications`: `received_at`, `request_id`, `pointer_count` |
 | | all of `users` — its tokens are already encrypted by the token cipher |
+| | all of `avatars`: the account picture |
 | | all of `profiles`: birth year and sex are account details, not measurements |
 
 The cost: an encrypted column cannot be filtered, indexed or aggregated in SQL.

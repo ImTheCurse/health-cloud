@@ -52,8 +52,20 @@ up:
 
 1. **Home:** the day's most telling figures as tiles. The default page.
 2. **A group:** one tab's charts as compact previews, opened from a tile, from
-   "← Home", or from the tab row.
+   "← Home", from the tab row, or from the side menu.
 3. **A chart:** one card in full, opened by clicking its preview.
+
+Two menus sit in the header of every page:
+
+- **The side menu**, from the button at the top left, lists every page and
+  keeps the chosen span and day. Exercise opens a sub-menu of its sub-tabs,
+  closed by default.
+- **The account menu**, from the picture at the top right, holds the Google
+  connection with Renew, the birth year and sex with Change, "Backfill today",
+  the theme and Sign out. The picture carries an orange dot when under two days
+  of the connection are left. Once it has expired, the header also says
+  "Recording stopped" beside a Reconnect button, since a stopped recording must
+  not depend on opening a menu.
 
 ## Home page
 
@@ -202,7 +214,7 @@ No `group` is the home page; no `day` is today.
 - **Heart rate:** the bucket mean as a line; the bucket's own range shows on
   hover. On a day, heart-rate zones are shaded behind it.
 - **Heart rate by hour** (hourly buckets only): hour of day across, one row per
-  day, one hue darker for higher. Shows the daily rhythm at a glance.
+  day, one hue stronger for higher. Shows the daily rhythm at a glance.
 - **Resting heart rate**, **non-REM heart rate**, **HRV entropy:** one line each.
 - **Heart-rate variability:** bucket mean as a line, with its dashed average.
 - **Nightly HRV:** the night average and deep-sleep RMSSD, two lines, one unit.
@@ -253,7 +265,7 @@ a row.
   Very active sits on the baseline and sedentary, the largest, on top, so the
   thin active bands stay readable. Lanes on a day.
 - **Active Zone Minutes:** a **heatmap**, one row per zone (fat burn, cardio,
-  peak) and one column per day, one blue ramp darker for more minutes. Each row
+  peak) and one column per day, one blue ramp stronger for more minutes. Each row
   is named, so colour is never the only cue. Hourly data is summed to days.
   Lanes on a day.
 - **Floors:** a **dot plot**, a dot at each day's count with a thin stem down to
@@ -263,7 +275,7 @@ a row.
   trend matters more than any one day. Lanes of idle periods on a day.
 - **Steps by hour** (hourly buckets only): the same hour-by-day heatmap.
 - **Steps calendar** (exactly 90 days: 3 months, or a 90-day custom span): one
-  square a day, darker for more. Bars are unreadable at 90 days; a calendar
+  square a day, stronger for more. Bars are unreadable at 90 days; a calendar
   shows weekly patterns.
 
 ### Exercise
@@ -358,7 +370,7 @@ are in `norms.js`.
 
 - **Age and sex** come from the profile the dashboard asks for in a pop-up each
   time it opens, until they are given. Until then, the three figures that need
-  them show an "Add your details" button. "Profile" in the account strip changes
+  them show an "Add your details" button. The account menu changes
   or deletes them.
 - **Prefer not to say** uses limits wide enough for both sexes. No range is shown
   for an age the source does not cover, except HRV, whose table runs from 20 to
@@ -387,7 +399,18 @@ Exercise.
 
 ## Colour
 
-Colours live in `client/src/dashboard/theme.js`.
+Colours live in `client/src/colors.css`, each with a value for the light page and
+one for the dark. `client/src/dashboard/theme.js` gives them to the charts by
+name.
+
+- **Light, dark or system,** chosen in the account menu and remembered by the
+  browser in `localStorage`; the default follows the computer. Only the choice
+  is stored there, never a health value.
+- **The browser swaps the colours,** because SVG accepts a custom property as a
+  colour, so nothing re-renders. A canvas does not: `Bars` draws one past 400
+  bars, with the colours resolved first. MUI needs plain colours for its
+  palette, so `muiTheme.js` repeats the six page colours.
+- **Dark keeps each chart's hue,** brighter where it would sink into the page.
 
 - **Each chart has its own colour,** kept the same at every range and bucket
   size, and no two charts on one tab share one.
@@ -400,7 +423,8 @@ Colours live in `client/src/dashboard/theme.js`.
 - **Sleep stages:** deep dark blue, light pale blue, REM violet, awake orange,
   in the bars, the stage step line and the breathing-by-stage lines alike.
 - **Magnitude** (heatmaps, the calendar, older-to-newer runs) uses one blue
-  ramp, light to dark.
+  ramp, running away from the page: darker is more on the light page, brighter is
+  more on the dark one, and the charts' notes say which.
 
 ## Deferred
 

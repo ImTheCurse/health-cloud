@@ -5,7 +5,7 @@ import { usePreview } from "../chartMode.js";
 import { addDays, datesBetween, parseIsoDate, parseLocal } from "../dates.js";
 import { formatDayTime, formatMinutes, formatNumber, humanize } from "../format.js";
 import { sessionLoad } from "../series.js";
-import { INK_SOFT, nivoTheme } from "../theme.js";
+import { INK_SOFT, nivoTheme, PLATE } from "../theme.js";
 import { timeAxis } from "./axis.js";
 
 // Node diameters. Area, not radius, grows with load -- radius grows with its
@@ -57,7 +57,7 @@ export default function ExerciseSwarm({ sessions, colorOf, start, end, onDay }) 
       margin={{ top: 16, right: 16, bottom: 30, left: 16 }}
       colors={(node) => colorOf(node.data.session.exercise_type)}
       borderWidth={1.5}
-      borderColor="#ffffff"
+      borderColor={PLATE}
       enableGridX={false}
       enableGridY={false}
       axisLeft={null}

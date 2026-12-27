@@ -2,7 +2,7 @@ import { ResponsiveScatterPlot } from "@nivo/scatterplot";
 import { useMemo, useState } from "react";
 
 import { usePreview } from "../chartMode.js";
-import { HOVER, INK, nivoTheme, REFERENCE } from "../theme.js";
+import { HOVER, INK, nivoTheme, PLATE, REFERENCE } from "../theme.js";
 import { ExtremeMark, ReferenceLines } from "./Reference.jsx";
 import { summarize } from "./stats.js";
 
@@ -119,7 +119,7 @@ function Dots(fallback) {
             cy={node.y}
             r={5.5}
             fill={node.data.color ?? fallback}
-            stroke="#ffffff"
+            stroke={PLATE}
             strokeWidth={1.5}
           />
         ))}

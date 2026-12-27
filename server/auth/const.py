@@ -53,3 +53,18 @@ STATE_TTL: Final = dt.timedelta(minutes=10)
 REFRESH_TOKEN_LIFETIME: Final = dt.timedelta(days=7)
 
 HTTP_TIMEOUT_SECONDS: Final = 30
+
+#: Google's photo servers, by full name: its cloud customers' machines have names
+#: under the same domain.
+PICTURE_HOSTS: Final = frozenset(
+    f"lh{number}.googleusercontent.com" for number in range(3, 7)
+)
+#: What a downloaded picture is re-encoded to, whatever it arrived as.
+PICTURE_CONTENT_TYPE: Final = "image/png"
+#: Refused from the header, before the pixels are decoded.
+PICTURE_MAX_SIDE: Final = 1024
+PICTURE_MAX_BYTES: Final = 1024 * 1024
+#: Twice the largest size it is shown at, for sharp screens.
+PICTURE_PIXELS: Final = 128
+#: Short, because someone is waiting to be signed in.
+PICTURE_TIMEOUT_SECONDS: Final = 5

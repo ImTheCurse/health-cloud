@@ -4,6 +4,7 @@ import { formatNumber, humanize } from "../format.js";
 import NormBars from "../NormBars.jsx";
 import { ROUTES } from "../routes.js";
 import { CHART, ZONE } from "../theme.js";
+import { useShadeWord } from "../../themeMode.js";
 import { useData } from "../useData.js";
 import { CategoryCard, Figures, HeatmapCard, ReadingsCard, StatCard } from "./common.jsx";
 import { latestReading, useHistory } from "./view.js";
@@ -23,6 +24,7 @@ const averageOf = (bucket) => bucket.avg;
 const formatBpm = (value) => `${formatNumber(value, 0)} bpm average`;
 
 export default function Heart({ view }) {
+  const shade = useShadeWord();
   const routes = ROUTES.heart(view);
   const heartRate = useData(...routes.heartRate);
   const resting = useData(...routes.resting);
@@ -141,7 +143,7 @@ export default function Heart({ view }) {
       {view.resolution === "1h" && (
         <HeatmapCard
           title="Heart rate by hour"
-          note="Average per hour; darker is higher. Click a row to open that day."
+          note={`Average per hour; ${shade} is higher. Click a row to open that day.`}
           explain="heartRate"
           state={heartRate}
           view={view}

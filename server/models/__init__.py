@@ -11,12 +11,14 @@ Every model must be imported here so ``SQLModel.metadata`` sees it before
 - ``session_segments``            a session's sub-intervals: stages, laps, events
 - ``unknown_data_points``         anything whose time structure is unrecognised
 - ``heart_rate_hours``            hourly heart-rate summaries, rebuilt from samples
+- ``avatars``                     a copy of the Google account picture
 - ``profiles``                    the birth year and sex a user gave
 
 The three measurement tables mirror Google's three time structures rather than
 its data type names; see ``server.models.datapoint``.
 """
 
+from server.models.avatar import Avatar
 from server.models.datapoint import (
     DataPointBase,
     ObservationSampleTime,
@@ -31,6 +33,7 @@ from server.models.rollup import HeartRateHour
 from server.models.user import User
 
 __all__ = [
+    "Avatar",
     "DataPointBase",
     "HeartRateHour",
     "ObservationSampleTime",
