@@ -13,6 +13,7 @@ Tables:
 
 - `users` — keyed on `healthUserId`, holds encrypted tokens, scopes, consent
   timestamps.
+- `avatars` — a copy of a user's Google account picture, replaced at each sign-in.
 - `profiles` — a user's birth year and sex, given in the dashboard so figures can
   be compared with people like them. Google's API has no field for sex. No row
   means not asked or not answered yet. A table of its own, because `create_all()`

@@ -17,6 +17,7 @@ dependencies = [
     "cryptography>=50.0.1",
     "loguru>=0.7.3",
     "nats-py>=2.16",
+    "pillow>=12",
 ]
 
 [dependency-groups]

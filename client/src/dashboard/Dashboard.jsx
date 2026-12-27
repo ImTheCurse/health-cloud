@@ -33,7 +33,7 @@ import {
   viewOf,
 } from "./spans.js";
 import { useRefreshState } from "./useData.js";
-import { BUCKETS, DAY_RESOLUTIONS, useUrlState } from "./useUrlState.js";
+import { BUCKETS, DAY_RESOLUTIONS } from "./useUrlState.js";
 
 const BUCKET_LABELS = { "1h": "Hourly", "1d": "Daily" };
 const RESOLUTION_LABELS = { "1m": "1 min", "5m": "5 min", "10m": "10 min", "30m": "30 min", "1h": "1 hour" };
@@ -45,10 +45,10 @@ function dayParam(day) {
 
 /**
  * The home page by default; a group's charts once one is chosen, over a day,
- * a preset span or a custom range ending on the chosen day.
+ * a preset span or a custom range ending on the chosen day. `state` and `update`
+ * are `useUrlState`'s, held above so the side menu can change page too.
  */
-export default function Dashboard() {
-  const [state, update] = useUrlState();
+export default function Dashboard({ state, update }) {
 
   // Every five minutes, quietly re-fetch everything held.
   useEffect(() => {

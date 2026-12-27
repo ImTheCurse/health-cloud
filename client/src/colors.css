@@ -1,0 +1,133 @@
+/* Every colour in the app, for the light and the dark page. theme.js gives the
+   charts these by name. Names have no digits: react-spring, inside nivo, takes
+   a string with a digit in it for something to animate. */
+
+:root {
+  color-scheme: light;
+
+  /* The page. */
+  --paper: #e7ecee;
+  --paper-sunk: #dce3e6;
+  --ink: #0f1c23;
+  --ink-soft: #566871;
+  --rule: #c4cfd4;
+  --signal: #b4690e;
+  --alert: #8c2f1e;
+  --card: #f4f7f8;
+  --plate: #ffffff;
+  --empty: #dce3e6;
+  --hover: rgba(15, 28, 35, 0.07);
+  --shadow: rgba(15, 28, 35, 0.18);
+
+  /* Chart hues, one per kind of thing. */
+  --blue: #2a78d6;
+  --navy: #1d4e89;
+  --sky: #86b6ef;
+  --orange: #eb6834;
+  --pink: #d55181;
+  --rose: #c2417a;
+  --brown: #9a5b2e;
+  --olive: #6b7f1a;
+  --green: #2f8f2f;
+  --slate: #4f6d7a;
+  --violet: #6250d6;
+  --yellow: #e0a100;
+  --red: #e34948;
+  --grey: #8a979d;
+  --aqua: #1baf7a;
+  --teal: #0f766e;
+  --average: #3d4a50;
+  --highest: #7b3fbf;
+  --lowest: #0f8b8d;
+  --half-first: #566871;
+  --half-second: #d9480f;
+
+  /* Rated scales. */
+  --rating-poor: #e5761f;
+  --rating-watch: #f2b880;
+  --rating-fair: #d3e3f5;
+  --rating-good: #9ec5f4;
+  --rating-excellent: #3987e5;
+  --rating-superior: #184f95;
+
+  /* The personal range. */
+  --personal-band: rgba(47, 143, 47, 0.14);
+  --personal-swatch: #9ccf9c;
+  --personal-edge: #6fb36f;
+  --personal-watch: #e5761f;
+
+  /* One hue for magnitude, from least to most. It runs towards the page's
+     opposite, so more always stands out more. */
+  --scale-a: #cde2fb;
+  --scale-b: #9ec5f4;
+  --scale-c: #6da7ec;
+  --scale-d: #3987e5;
+  --scale-e: #256abf;
+  --scale-f: #184f95;
+  --scale-g: #0d366b;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* The page. */
+  --paper: #0f181d;
+  --paper-sunk: #0a1216;
+  --ink: #e6edf0;
+  --ink-soft: #9fb0b8;
+  --rule: #30424c;
+  --signal: #e09a45;
+  --alert: #f0866f;
+  --card: #17232a;
+  --plate: #1f2e37;
+  --empty: #22323b;
+  --hover: rgba(230, 237, 240, 0.08);
+  --shadow: rgba(0, 0, 0, 0.5);
+
+  /* Chart hues, one per kind of thing. */
+  --blue: #4d97f0;
+  --navy: #4478c4;
+  --sky: #a9cdf7;
+  --orange: #f07f4f;
+  --pink: #e8749e;
+  --rose: #d05a91;
+  --brown: #c08552;
+  --olive: #9db23a;
+  --green: #4fb04f;
+  --slate: #8fa9b5;
+  --violet: #9386f0;
+  --yellow: #e8b52e;
+  --red: #f0625f;
+  --grey: #8a979d;
+  --aqua: #2cc28c;
+  --teal: #2fa79c;
+  --average: #b5c3c9;
+  --highest: #b283ea;
+  --lowest: #35b5b7;
+  --half-first: #93a5ae;
+  --half-second: #f2703d;
+
+  /* Rated scales. */
+  --rating-poor: #f08a3a;
+  --rating-watch: #b0764a;
+  --rating-fair: #35506b;
+  --rating-good: #4a7fb8;
+  --rating-excellent: #5b9ff0;
+  --rating-superior: #b5d6ff;
+
+  /* The personal range. */
+  --personal-band: rgba(79, 176, 79, 0.18);
+  --personal-swatch: #4f8a4f;
+  --personal-edge: #6fb36f;
+  --personal-watch: #f08a3a;
+
+  /* One hue for magnitude, from least to most. It runs towards the page's
+     opposite, so more always stands out more. */
+  --scale-a: #1d3a57;
+  --scale-b: #23507f;
+  --scale-c: #2d68a8;
+  --scale-d: #3f84cc;
+  --scale-e: #62a1e8;
+  --scale-f: #92c1f4;
+  --scale-g: #cfe4fc;
+}

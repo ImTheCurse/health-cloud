@@ -22,6 +22,15 @@ resets, and credential stuffing from the threat model entirely.
   require `X-Requested-With: health-cloud`: a cross-site form cannot set a
   header, and a cross-site `fetch` that does must pass a CORS preflight. A
   double-submit token on every state-changing request is deferred.
+- **Account picture:** fetched by the server at sign-in from the ID token's
+  `picture` address and stored, so opening the dashboard does not make the
+  browser contact Google. The file is treated as untrusted. Only Google's photo servers
+  (`lh3` to `lh6.googleusercontent.com`) are contacted, redirects are refused,
+  and a file over 1 MB or 1024 pixels a side is dropped. Its first bytes, not the
+  `Content-Type` header, must say JPEG, PNG or WebP, and Pillow then draws it
+  again as a new PNG, so only the pixels are stored. Decoding untrusted files
+  makes Pillow worth keeping up to date. A failed fetch never blocks signing in. `GET /auth/avatar` serves it to its owner only; the
+  dashboard shows initials without one.
 - **Refresh token:** stays server-side, encrypted at rest. Never reaches the
   browser.
 - **Client credentials:** `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`.

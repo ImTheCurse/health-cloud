@@ -3,7 +3,7 @@ import { SpinnerDotted } from "spinners-react";
 
 import { RULE } from "./theme.js";
 
-const SIGNAL = "#b4690e";
+const SIGNAL = "var(--signal)";
 
 // Bar heights for the placeholder chart, as a share of the plot: varied enough
 // to read as data, fixed so it does not flicker between renders.

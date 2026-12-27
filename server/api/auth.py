@@ -18,17 +18,19 @@ from server.auth.const import (
 )
 from server.auth.cookies import SessionCookies
 from server.auth.google import GoogleOAuthClient
+from server.auth.picture import fetch_picture
 from server.auth.users import UserRepository
 from server.auth.util import days_until_reconsent
 from server.config.settings import Settings, get_settings
 from server.crypto.sessions import SessionTokenCodec
-from server.db.session import SessionDep
+from server.db.avatars import AvatarRepository
 from server.models.user import User
 from server.providers import (
+    get_avatar_repository,
     get_oauth_client,
     get_session_codec,
     get_session_cookies,
-    get_token_cipher,
+    get_user_repository,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -37,13 +39,8 @@ OAuthClient = Depends(get_oauth_client)
 Codec = Depends(get_session_codec)
 Cookies = Depends(get_session_cookies)
 Config = Depends(get_settings)
-
-
-def get_user_repository(session: SessionDep) -> UserRepository:
-    return UserRepository(session, get_token_cipher())
-
-
 Users = Depends(get_user_repository)
+Avatars = Depends(get_avatar_repository)
 
 
 def current_user(
@@ -99,6 +96,7 @@ def google_callback(
     codec: SessionTokenCodec = Codec,
     cookies: SessionCookies = Cookies,
     users: UserRepository = Users,
+    avatars: AvatarRepository = Avatars,
     settings: Settings = Config,
     health_cloud_oauth_state: str | None = Cookie(default=None),
 ) -> RedirectResponse:
@@ -133,7 +131,7 @@ def google_callback(
 
     credentials = oauth.exchange_code(code, returned_state, code_verifier)
     health_user_id = oauth.fetch_health_user_id(credentials.token)
-    google_sub, email, display_name = oauth.identity_claims(credentials)
+    google_sub, email, display_name, picture_url = oauth.identity_claims(credentials)
 
     users.upsert(
         health_user_id=health_user_id,
@@ -142,6 +140,10 @@ def google_callback(
         email=email,
         display_name=display_name,
     )
+    # A failed fetch keeps the picture from last time.
+    picture = fetch_picture(picture_url)
+    if picture is not None:
+        avatars.save(health_user_id, picture)
 
     response = RedirectResponse(
         settings.frontend_url, status_code=status.HTTP_307_TEMPORARY_REDIRECT
@@ -161,14 +163,33 @@ def logout(response: Response, cookies: SessionCookies = Cookies) -> dict[str, s
 
 
 @router.get("/me")
-def me(user: User = CurrentUser) -> dict:
+def me(user: User = CurrentUser, avatars: AvatarRepository = Avatars) -> dict:
     return {
         "health_user_id": user.health_user_id,
         "email": user.email,
         "display_name": user.display_name,
         "granted_scopes": user.granted_scopes.split(),
         "consented_at": user.consented_at,
+        # None without a picture; otherwise it changes when the picture does.
+        "avatar_updated_at": avatars.updated_at(user.health_user_id),
     }
+
+
+@router.get("/avatar")
+def avatar(user: User = CurrentUser, avatars: AvatarRepository = Avatars) -> Response:
+    """The signed-in user's picture."""
+    stored = avatars.get(user.health_user_id)
+    if stored is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="no picture")
+    return Response(
+        stored.image,
+        media_type=stored.content_type,
+        headers={
+            # The dashboard puts the time of the last change in the address.
+            "Cache-Control": "private, max-age=604800",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/status")

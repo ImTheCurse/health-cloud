@@ -30,26 +30,6 @@ const HINT = {
   [UNAVAILABLE]: "The backfill could not be started or followed. Is Prefect running?",
 };
 
-// Styled as the account strip's other links, Renew and Sign out, from the theme
-// those take their colours from.
-const LINK = (theme) => ({
-  font: "inherit",
-  lineHeight: "inherit",
-  minWidth: 0,
-  padding: 0,
-  verticalAlign: "baseline",
-  color: theme.palette.text.primary,
-  textDecoration: "underline",
-  textDecorationColor: theme.palette.divider,
-  textUnderlineOffset: "3px",
-  "&:hover": {
-    background: "none",
-    textDecoration: "underline",
-    textDecorationColor: theme.palette.secondary.main,
-  },
-  "&.Mui-disabled": { color: theme.palette.text.secondary, textDecoration: "none" },
-});
-
 /**
  * Starts a backfill of the last day and follows it, refreshing every chart once
  * the run has completed. The run is not remembered across a reload; clicking
@@ -107,7 +87,7 @@ export default function BackfillButton() {
 
   const busy = status === RUNNING || status === DONE;
   const button = (
-    <Button variant="text" sx={LINK} onClick={start} disabled={busy}>
+    <Button variant="outlined" size="small" onClick={start} disabled={busy}>
       {LABEL[status]}
     </Button>
   );

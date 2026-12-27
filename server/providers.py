@@ -21,7 +21,9 @@ from server.config.settings import get_settings
 from server.crypto.data import DataCipher
 from server.crypto.sessions import SessionTokenCodec
 from server.crypto.tokens import TokenCipher
+from server.db.avatars import AvatarRepository
 from server.db.measurements import MeasurementRepository
+from server.db.session import SessionDep
 from server.health.client import HealthDataClient
 from server.health.credentials import AccessTokens
 from server.health.fetcher import Fetcher
@@ -128,6 +130,14 @@ def get_flow_runs() -> FlowRuns:
 def get_health_client() -> HealthDataClient:
     """One ``requests`` session, and so one connection pool, for data reads."""
     return HealthDataClient()
+
+
+def get_user_repository(session: SessionDep) -> UserRepository:
+    return UserRepository(session, get_token_cipher())
+
+
+def get_avatar_repository(session: SessionDep) -> AvatarRepository:
+    return AvatarRepository(session)
 
 
 def build_user_repository(session: Session) -> UserRepository:

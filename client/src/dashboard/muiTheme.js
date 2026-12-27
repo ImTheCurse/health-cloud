@@ -1,24 +1,29 @@
 import { createTheme } from "@mui/material/styles";
 
-import { INK, INK_SOFT, RULE } from "./theme.js";
+// MUI calculates with its palette, so it needs plain colours. They are those of
+// the same names in colors.css.
+const LIGHT = { ink: "#0f1c23", inkSoft: "#566871", rule: "#c4cfd4", paper: "#e7ecee", card: "#f4f7f8", signal: "#b4690e" };
+const DARK = { ink: "#e6edf0", inkSoft: "#9fb0b8", rule: "#30424c", paper: "#0f181d", card: "#17232a", signal: "#e09a45" };
 
-const PAPER = "#e7ecee";
-const SIGNAL = "#b4690e";
-const CARD = "#f4f7f8";
+const INK = "var(--ink)";
+const INK_SOFT = "var(--ink-soft)";
+const RULE = "var(--rule)";
+const PAPER = "var(--paper)";
+const SIGNAL = "var(--signal)";
 const SANS = '"IBM Plex Sans", system-ui, sans-serif';
 
 /**
  * MUI restyled to the page: paper and ink, IBM Plex, square corners, hairline
  * rules instead of shadows, the amber signal colour for focus and selection.
  */
-export const muiTheme = createTheme({
+const themeFor = (mode, colors) => createTheme({
   palette: {
-    mode: "light",
-    primary: { main: INK, contrastText: PAPER },
-    secondary: { main: SIGNAL },
-    text: { primary: INK, secondary: INK_SOFT },
-    background: { default: PAPER, paper: CARD },
-    divider: RULE,
+    mode,
+    primary: { main: colors.ink, contrastText: colors.paper },
+    secondary: { main: colors.signal },
+    text: { primary: colors.ink, secondary: colors.inkSoft },
+    background: { default: colors.paper, paper: colors.card },
+    divider: colors.rule,
   },
   shape: { borderRadius: 2 },
   typography: {
@@ -96,9 +101,26 @@ export const muiTheme = createTheme({
     MuiPaper: {
       styleOverrides: { root: { backgroundImage: "none" } },
     },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: {
+          "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: "var(--hover)", boxShadow: `inset 3px 0 ${SIGNAL}` },
+          "&.Mui-focusVisible": { outline: `2px solid ${SIGNAL}`, outlineOffset: -2 },
+        },
+      },
+    },
+    MuiListItemIcon: {
+      styleOverrides: { root: { minWidth: 36, color: INK_SOFT } },
+    },
+    MuiAvatar: {
+      styleOverrides: { colorDefault: { backgroundColor: INK, color: PAPER, fontWeight: 600 } },
+    },
+    MuiBadge: {
+      styleOverrides: { colorWarning: { backgroundColor: "var(--personal-watch)", boxShadow: `0 0 0 2px ${PAPER}` } },
+    },
     MuiDialog: {
       styleOverrides: {
-        paper: { borderRadius: 0, border: `1px solid ${RULE}`, boxShadow: "0 12px 40px rgba(15,28,35,0.22)" },
+        paper: { borderRadius: 0, border: `1px solid ${RULE}`, boxShadow: "0 12px 40px var(--shadow)" },
       },
     },
     MuiDialogTitle: {
@@ -109,14 +131,14 @@ export const muiTheme = createTheme({
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--plate)",
           color: INK,
           fontSize: "0.8125rem",
           borderRadius: 2,
-          boxShadow: "0 2px 10px rgba(15, 28, 35, 0.18)",
+          boxShadow: "0 2px 10px var(--shadow)",
           padding: "7px 10px",
         },
-        arrow: { color: "#ffffff" },
+        arrow: { color: "var(--plate)" },
       },
     },
     MuiPickersDay: {
@@ -131,3 +153,6 @@ export const muiTheme = createTheme({
     },
   },
 });
+
+export const lightTheme = themeFor("light", LIGHT);
+export const darkTheme = themeFor("dark", DARK);

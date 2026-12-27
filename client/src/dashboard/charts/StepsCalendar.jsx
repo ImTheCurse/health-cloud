@@ -4,7 +4,7 @@ import { addDays } from "../dates.js";
 import { formatLongDay, formatNumber } from "../format.js";
 import { EMPTY, nivoTheme, SEQUENTIAL, SURFACE } from "../theme.js";
 
-/** One square per day, darker for more: weekly patterns over a season. */
+/** One square per day, stronger for more: weekly patterns over a season. */
 export default function StepsCalendar({ rows, start, end, onDay }) {
   const data = rows.filter((row) => row.value > 0).map((row) => ({ day: row.day, value: row.value }));
   return (

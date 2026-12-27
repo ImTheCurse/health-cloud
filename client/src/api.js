@@ -30,6 +30,12 @@ export async function fetchAccount() {
   return { ...account, ...connection };
 }
 
+/** The account picture's address, or undefined without one. It changes when the picture does. */
+export function avatarUrl(account) {
+  const version = account.avatar_updated_at;
+  return version ? `${API_BASE}/auth/avatar?v=${encodeURIComponent(version)}` : undefined;
+}
+
 export function signOut() {
   return request("/auth/logout", { method: "POST" });
 }

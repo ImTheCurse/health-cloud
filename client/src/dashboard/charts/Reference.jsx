@@ -2,6 +2,7 @@
 // lines, and labels with a background so they stay readable over the data.
 
 import { formatNumber } from "../format.js";
+import { PLATE } from "../theme.js";
 import { REFERENCE_KEYS } from "./stats.js";
 
 const LABEL_GAP = 15;
@@ -43,14 +44,14 @@ export function ReferenceLines({ stats, hidden, yScale, width, height, format })
   );
 }
 
-/** A small text label on a white plate, so it reads over lines and bars. */
+/** A small text label on a plate, so it reads over lines and bars. */
 export function Tag({ x, y, anchor = "start", color, children }) {
   const text = String(children);
   const width = text.length * 6.4 + 8;
   const left = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
   return (
     <g pointerEvents="none">
-      <rect x={left} y={y - 8} width={width} height={16} rx={2} fill="#ffffff" fillOpacity={0.92} />
+      <rect x={left} y={y - 8} width={width} height={16} rx={2} fill={PLATE} fillOpacity={0.92} />
       <text
         x={left + 4}
         y={y + 4}
@@ -75,7 +76,7 @@ export function ExtremeMark({ x, y, color, label, below, height = Infinity }) {
   if (labelY < 8) labelY = y + 18;
   return (
     <g pointerEvents="none">
-      <circle cx={x} cy={y} r={6} fill="#ffffff" stroke={color} strokeWidth={2} />
+      <circle cx={x} cy={y} r={6} fill={PLATE} stroke={color} strokeWidth={2} />
       <circle cx={x} cy={y} r={2.5} fill={color} />
       <Tag x={x} y={labelY} anchor="middle" color={color}>
         {label}

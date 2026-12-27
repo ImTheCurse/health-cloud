@@ -9,7 +9,7 @@ import { EMPTY, nivoTheme, sequentialColor } from "../theme.js";
 const MAX_LABELS = 8;
 
 /**
- * One row per category, one column per day, darker for more: which days were
+ * One row per category, one column per day, stronger for more: which days were
  * hard, and in which category. Each row is named on the left, so colour is
  * never the only cue.
  *

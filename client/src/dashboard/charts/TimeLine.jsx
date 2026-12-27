@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { usePreview } from "../chartMode.js";
 import { addDays, isoDate, parseIsoDate } from "../dates.js";
 import { formatDay, formatDayTime, formatNumber } from "../format.js";
-import { HOVER, INK_SOFT, nivoTheme, PERSONAL_BAND, PERSONAL_TONE, REFERENCE, RULE } from "../theme.js";
+import { HOVER, INK_SOFT, nivoTheme, PERSONAL_BAND, PERSONAL_TONE, PLATE, REFERENCE, RULE } from "../theme.js";
 import { timeAxis } from "./axis.js";
 import { ExtremeMark, ReferenceLines } from "./Reference.jsx";
 import { summarize } from "./stats.js";
@@ -125,7 +125,7 @@ export default function TimeLine({
       curve={curve}
       lineWidth={2.25}
       pointSize={pointSize}
-      pointColor="#ffffff"
+      pointColor={PLATE}
       pointBorderWidth={2}
       pointBorderColor={{ from: "seriesColor" }}
       enableGridX={false}
