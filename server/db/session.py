@@ -2,15 +2,19 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import Depends
+from sqlalchemy import Engine, func, select
 from sqlmodel import Session, SQLModel, create_engine
 
 # Importing the models package registers every table on SQLModel.metadata
 # before create_all() runs.
 import server.models  # noqa: F401
 from server.config.settings import get_settings
+
+#: Any number no other advisory lock in this database uses.
+CREATE_TABLES_LOCK: Final = 7_240_001
 
 _settings = get_settings()
 _engine = create_engine(_settings.database_url, echo=_settings.sql_echo)
@@ -42,8 +46,16 @@ def get_session() -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session.__wrapped__)]
 
 
-def create_all() -> None:
-    SQLModel.metadata.create_all(_engine)
+def create_all(engine: Engine = _engine) -> None:
+    """Create the tables that are missing, one process at a time.
+
+    Every API worker calls this as it starts. Without the lock two of them can
+    both find a table missing, and the one that creates it second fails to boot.
+    The lock is released when the transaction ends.
+    """
+    with engine.begin() as connection:
+        connection.execute(select(func.pg_advisory_xact_lock(CREATE_TABLES_LOCK)))
+        SQLModel.metadata.create_all(connection)
 
 
 def reset_tables(models: Sequence[type[SQLModel]]) -> None:
