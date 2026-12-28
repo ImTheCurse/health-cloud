@@ -17,10 +17,11 @@ from server.auth.const import (
     OAUTH_STATE_COOKIE,
     PICTURE_MAX_BYTES,
     PICTURE_MAX_SIDE,
+    PICTURE_TIMEOUT_SECONDS,
     STATE_AUDIENCE,
     STATE_TTL,
 )
-from server.auth.picture import fetch_picture
+from server.auth.picture import fetch_picture, image_format
 from server.main import app
 from server.models.avatar import Avatar
 from server.models.user import User
@@ -49,6 +50,7 @@ class FakeResponse:
     def __init__(self, status=200, body=JPEG):
         self.status_code = status
         self._body = body
+        self.chunk_sizes = []
 
     def __enter__(self):
         return self
@@ -57,6 +59,7 @@ class FakeResponse:
         return False
 
     def iter_content(self, chunk_size):
+        self.chunk_sizes.append(chunk_size)
         for start in range(0, len(self._body), chunk_size):
             yield self._body[start : start + chunk_size]
 
@@ -82,6 +85,79 @@ def test_a_picture_is_fetched_at_a_larger_size_without_redirects(google):
     url, options = google.asked[0]
     assert url == "https://lh3.googleusercontent.com/a/abc=s128-c"
     assert options["allow_redirects"] is False
+
+
+def test_the_download_can_neither_hang_nor_fill_memory(google):
+    """Sign-in waits for it, and only a streamed body can be cut off for size."""
+    fetch_picture(URL)
+
+    _, options = google.asked[0]
+    assert options["timeout"] == PICTURE_TIMEOUT_SECONDS
+    assert options["stream"] is True
+    assert google.response.chunk_sizes == [16 * 1024]
+
+
+def test_a_picture_arriving_in_pieces_is_put_together(google):
+    output = BytesIO()
+    Image.effect_noise((300, 300), 100).save(output, format="PNG")
+    google.response = FakeResponse(body=output.getvalue())
+    pieces = list(google.response.iter_content(16 * 1024))
+    assert len(pieces) > 2
+
+    assert fetch_picture(URL) is not None
+
+
+def test_a_black_and_white_picture_shrinks_to_greys(google):
+    """Shrunk as it is, it could only drop pixels and would come out jagged."""
+    stripes = Image.new("1", (512, 512))
+    stripes.putdata([column % 2 for _ in range(512) for column in range(512)])
+    output = BytesIO()
+    stripes.save(output, format="PNG")
+    google.response = FakeResponse(body=output.getvalue())
+
+    with Image.open(BytesIO(fetch_picture(URL).image)) as stored:
+        assert 100 < stored.getpixel((64, 64))[0] < 155
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(JPEG.ljust(PICTURE_MAX_BYTES, b"x"), id="bytes"),
+        pytest.param(picture_file("PNG", size=(PICTURE_MAX_SIDE, 1)), id="side"),
+    ],
+)
+def test_a_picture_exactly_at_a_limit_is_accepted(google, body):
+    google.response = FakeResponse(body=body)
+
+    assert fetch_picture(URL) is not None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(b"RIFF\x00\x00\x00\x00WAVEfmt ", id="a sound in the same container"),
+        pytest.param(b"JUNK\x00\x00\x00\x00WEBPVP8 ", id="no container"),
+    ],
+)
+def test_webp_needs_both_of_its_markers(data):
+    assert image_format(data) is None
+
+
+@pytest.mark.parametrize("format", ["JPEG", "PNG", "WEBP"])
+def test_only_the_decoder_for_the_announced_format_may_run(google, monkeypatch, format):
+    """Untrusted bytes must not reach the many other decoders Pillow has."""
+    allowed = []
+    real_open = Image.open
+
+    def spy(file, mode="r", formats=None):
+        allowed.append(formats)
+        return real_open(file, mode, formats)
+
+    monkeypatch.setattr(picture_module.Image, "open", spy)
+    google.response = FakeResponse(body=picture_file(format))
+
+    assert fetch_picture(URL) is not None
+    assert allowed == [[format]]
 
 
 @pytest.mark.parametrize(
