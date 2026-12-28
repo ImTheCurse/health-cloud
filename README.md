@@ -323,6 +323,10 @@ Tests under `tests/integration/` use real Postgres and NATS, with a throwaway
 database and their own stream. They are skipped when the services are not
 running, and always run in CI.
 
+Mutation testing with mutmut checks the tests themselves. CI runs it over the
+areas listed in `.github/scripts/mutation.sh`, which also runs locally. See
+[docs/testing.md](docs/testing.md#mutation-testing).
+
 Other commands:
 
 ```bash

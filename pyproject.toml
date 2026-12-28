@@ -34,6 +34,9 @@ dev = [
     # Runs in CI. The codebase annotates constants Final and uses StrEnum for
     # closed sets, neither of which means anything without a checker.
     "mypy>=1.13",
+    # Mutation testing: changes the code to see whether a test notices. See
+    # docs/testing.md.
+    "mutmut>=3.10.0",
 ]
 # Not an API dependency, deliberately. Prefect pulls roughly 50 extra packages --
 # including alembic, asyncpg and docker -- that the web process never imports,
@@ -71,3 +74,26 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+
+[tool.mutmut]
+source_paths = ["server"]
+# The integration tests name their database and stream by process id, which
+# mutmut's forked workers can share, and they would run mutated code against
+# the real Postgres and NATS.
+pytest_add_cli_args_test_selection = ["tests", "--ignore=tests/integration"]
+do_not_mutate_patterns = [
+    # Log wording is not tested, by design, so a mutant of it would always
+    # survive.
+    'logger\.\w+\(',
+    # Nor is the wording of an error. HTTPException and SystemExit do not match,
+    # because they carry a status that is worth testing.
+    'raise \w+Error\(',
+    # The body of SubscriberClient.list. mutmut puts its copies of a method after
+    # the original, where `list[dict]` names the method and not the builtin, and
+    # the module no longer imports.
+    '"GET", f"\{API_ROOT\}/\{self\._parent\}/subscribers"',
+    'payload\.get\("subscribers"',
+]
+# The case of a string: "utf-8" and "UTF-8" are the same codec, and a renamed
+# key is already covered by the mutant that wraps the string in XX.
+disable_mutation_types = ["string.lower", "string.upper"]
