@@ -13,6 +13,7 @@ from server.crypto.const import (
     COMPRESSED_FLAG,
     DATA_HEADER_BYTES,
     DATA_KEY_VERSION,
+    KEY_VERSION_MASK,
 )
 from server.crypto.data import DataCipher
 
@@ -132,6 +133,20 @@ def test_a_value_under_an_unknown_key_version_is_refused(cipher):
 
     with pytest.raises(ValueError, match=f"key version {rotated_version}"):
         cipher.decrypt(rotated.encrypt(SCALAR, compress=False))
+
+
+@pytest.mark.parametrize("version", [1, KEY_VERSION_MASK])
+def test_the_lowest_and_highest_key_versions_work(version):
+    cipher = DataCipher(secrets.token_bytes(AES_KEY_BYTES), key_version=version)
+
+    assert cipher.decrypt(cipher.encrypt(PAYLOAD, compress=True)) == PAYLOAD
+
+
+@pytest.mark.parametrize("version", [0, KEY_VERSION_MASK + 1])
+def test_a_key_version_outside_the_header_bits_is_refused(version):
+    """One past the highest would set the bit that marks a compressed value."""
+    with pytest.raises(ValueError, match="key version"):
+        DataCipher(secrets.token_bytes(AES_KEY_BYTES), key_version=version)
 
 
 def test_a_short_key_is_refused():

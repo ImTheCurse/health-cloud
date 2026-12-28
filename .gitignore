@@ -29,4 +29,5 @@ client/dist/
 
 # Tooling
 .pytest_cache/
+mutants/
 .ruff_cache/

@@ -16,6 +16,7 @@ google-credentials.json
 **/__pycache__
 .mypy_cache
 .pytest_cache
+mutants
 .ruff_cache
 .zed
 .claude

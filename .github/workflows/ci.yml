@@ -40,7 +40,7 @@ jobs:
     # or the network. Keeping them in the workflow rather than in repository
     # secrets means a fork's push is checked too, and that a newly required
     # field fails loudly here instead of being silently defaulted away.
-    env:
+    env: &ci-settings
       ENVIRONMENT: ci
       LOG_LEVEL: INFO
       # Parsed, never connected to.
@@ -110,6 +110,30 @@ jobs:
 
       - run: uv run pytest
 
+  # Checks the tests rather than the code: a change to one of the areas listed in
+  # the script that no unit test notices fails the job. Needs neither Postgres
+  # nor NATS. Skipped for a branch with no pull request into main; a version tag
+  # is included because `publish` waits for this job.
+  mutation:
+    if: >-
+      github.event_name == 'pull_request'
+      || github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env: *ci-settings
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # The flow tests import `prefect`.
+      - run: uv sync --locked --group prefect
+
+      - run: .github/scripts/mutation.sh
+
   frontend-client:
     runs-on: ubuntu-latest
     defaults:
@@ -138,7 +162,7 @@ jobs:
   # The images are published by the job below, in this same run: a tag pushed
   # with GITHUB_TOKEN does not start another one.
   release:
-    needs: [backend-api, frontend-client]
+    needs: [backend-api, mutation, frontend-client]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # One at a time, so two merges cannot claim the same version.
@@ -173,10 +197,11 @@ jobs:
   # The third-party actions are pinned to commits: this job can write the
   # packages the server pulls, and a tag can be moved to point at other code.
   publish:
-    needs: [backend-api, frontend-client, release]
+    needs: [backend-api, mutation, frontend-client, release]
     if: >-
       !cancelled()
       && needs.backend-api.result == 'success'
+      && needs.mutation.result == 'success'
       && needs.frontend-client.result == 'success'
       && (needs.release.outputs.tag != '' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
