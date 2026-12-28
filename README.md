@@ -16,13 +16,17 @@ usual range:
 
 ![Home page of daily figures](docs/images/home.png)
 
-A single day of heart rate at five-minute resolution, over the heart-rate zones:
+A single night of sleep, with its stages and the time spent in each:
 
-![Heart rate over one day](docs/images/heart-rate-day.png)
+![Sleep over one night](docs/images/sleep-day.png)
 
-Resting heart rate over a month, against the personal range:
+Heart-rate recovery after a run, rated by the drop in the first minute:
 
-![Resting heart rate over a month](docs/images/resting-heart-rate-month.png)
+![Heart-rate recovery after a run](docs/images/recovery-day.png)
+
+A week of exercise, with its sessions, minutes, pace and distance:
+
+![Exercise over a week](docs/images/exercise-week.png)
 
 ## Features
 
