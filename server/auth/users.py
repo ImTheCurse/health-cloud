@@ -60,7 +60,7 @@ class UserRepository:
                 credentials.token, health_user_id
             )
 
-        user.access_token_expiry = credentials.expiry
+        user.access_token_expiry = _aware(credentials.expiry)
         user.granted_scopes = " ".join(credentials.scopes or [])
         user.google_sub = google_sub
         user.email = email
