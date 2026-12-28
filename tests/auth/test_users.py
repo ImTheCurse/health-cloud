@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from cryptography.exceptions import InvalidTag
 
+from server.auth import users as users_module
 from server.auth.users import UserRepository
 from server.crypto.const import AES_KEY_BYTES
 from server.crypto.tokens import TokenCipher
@@ -149,6 +150,39 @@ def test_signing_in_again_restarts_the_countdown_and_lifts_a_revocation(users):
     assert again.refreshed_at > LONG_AGO
     assert again.revoked_at is None
     assert again.consented_at == LONG_AGO
+
+
+def test_a_first_sign_in_without_a_refresh_token_stores_an_empty_one(users):
+    """The column takes no null, and the access token still works for its hour."""
+    user = sign_in(users, refresh_token=None)
+
+    assert user.refresh_token_enc == b""
+    assert users.access_token(user) == "access-1"
+
+
+def test_a_new_user_starts_with_every_required_column(users, monkeypatch):
+    """The rest of the sign-in fills these in again, so only the start shows it."""
+    built = []
+
+    class RecordingUser(User):
+        def __new__(cls, **fields):
+            built.append(fields)
+            return User(**fields)
+
+    monkeypatch.setattr(users_module, "User", RecordingUser)
+    monkeypatch.setattr(FakeSession, "get", lambda *_: None)
+
+    user = sign_in(users)
+
+    assert built == [
+        {
+            "health_user_id": FAKE_HEALTH_USER_ID,
+            "refresh_token_enc": b"",
+            "granted_scopes": "",
+            "consented_at": user.consented_at,
+            "refreshed_at": user.consented_at,
+        }
+    ]
 
 
 def test_a_sign_in_that_grants_nothing_stores_no_scopes(users):

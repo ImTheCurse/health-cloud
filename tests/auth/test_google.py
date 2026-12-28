@@ -24,6 +24,7 @@ from server.auth.const import (
     SCOPES,
     TOKEN_URI,
 )
+from server.auth import google as google_module
 from server.auth.google import GoogleOAuthClient
 from tests.google_webhook import FAKE_HEALTH_USER_ID
 
@@ -32,6 +33,15 @@ CLIENT_SECRET = "our-client-secret"
 REDIRECT_URI = "https://app.example.invalid/auth/google/callback"
 
 KEY_ID = "google-key"
+
+#: Google's answer to a code it accepts.
+TOKENS = {
+    "access_token": "access",
+    "refresh_token": "refresh",
+    "expires_in": 3600,
+    "token_type": "Bearer",
+    "scope": " ".join(SCOPES),
+}
 
 
 @pytest.fixture
@@ -96,16 +106,7 @@ def test_only_the_challenge_of_the_verifier_goes_to_google(oauth):
 
 
 def test_the_code_is_exchanged_with_the_verifier_and_our_secret(oauth, google):
-    google.answers[TOKEN_URI] = (
-        200,
-        {
-            "access_token": "access",
-            "refresh_token": "refresh",
-            "expires_in": 3600,
-            "token_type": "Bearer",
-            "scope": " ".join(SCOPES),
-        },
-    )
+    google.answers[TOKEN_URI] = (200, TOKENS)
 
     credentials = oauth.exchange_code("the-code", "the-state", "the-verifier")
 
@@ -209,3 +210,59 @@ def test_an_id_token_google_did_not_sign_is_refused(oauth, signing_key):
 @pytest.mark.parametrize("credentials", [SimpleNamespace(), SimpleNamespace(id_token=None)])
 def test_without_an_id_token_the_identity_is_unknown(oauth, credentials):
     assert oauth.identity_claims(credentials) == (None, None, None, None)
+
+
+@pytest.fixture
+def flows(monkeypatch):
+    """What Google's library is asked for, on its way to the real one.
+
+    It ignores some of it and has defaults matching the rest, so the result alone
+    does not show whether this app still states them.
+    """
+    asked = SimpleNamespace(built=[], authorized=[])
+
+    class RecordingFlow(google_module.Flow):
+        @classmethod
+        def from_client_config(cls, client_config, scopes, **options):
+            asked.built.append((client_config, scopes, options))
+            return super().from_client_config(client_config, scopes, **options)
+
+        def authorization_url(self, **options):
+            asked.authorized.append(options)
+            return super().authorization_url(**options)
+
+    monkeypatch.setattr(google_module, "Flow", RecordingFlow)
+    return asked
+
+
+def test_starting_consent_states_every_setting(oauth, flows):
+    oauth.authorization_url()
+
+    assert flows.authorized == [
+        {
+            "access_type": "offline",
+            "prompt": "consent",
+            "include_granted_scopes": "true",
+        }
+    ]
+    ((_, _, options),) = flows.built
+    assert options == {
+        "state": None,
+        "code_verifier": None,
+        "autogenerate_code_verifier": True,
+    }
+
+
+def test_the_exchange_continues_the_same_sign_in(oauth, flows, google):
+    google.answers[TOKEN_URI] = (200, TOKENS)
+
+    oauth.exchange_code("the-code", "the-state", "the-verifier")
+
+    ((config, scopes, options),) = flows.built
+    assert config["web"]["redirect_uris"] == [REDIRECT_URI]
+    assert scopes == SCOPES
+    assert options == {
+        "state": "the-state",
+        "code_verifier": "the-verifier",
+        "autogenerate_code_verifier": False,
+    }

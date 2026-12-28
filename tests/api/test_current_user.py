@@ -64,4 +64,8 @@ def test_a_session_signs_in_the_user_it_names(ask_who_i_am, user_id):
     ],
 )
 def test_any_other_cookie_is_refused(ask_who_i_am, cookie):
-    assert ask_who_i_am(cookie()).status_code == 401
+    response = ask_who_i_am(cookie())
+
+    assert response.status_code == 401
+    # One answer for all of them, so it does not say which users exist.
+    assert response.json() == {"detail": "not authenticated"}
