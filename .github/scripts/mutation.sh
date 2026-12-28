@@ -10,6 +10,8 @@ cd "$(dirname "$0")/../.."
 # Modules or packages where every change must be caught. Add one once it has no
 # survivors left; exclude a harmless one in pyproject.toml, with its reason.
 AREAS=(
+  server.api.auth
+  server.auth
   server.crypto
 )
 
