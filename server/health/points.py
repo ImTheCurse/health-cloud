@@ -108,7 +108,6 @@ def build(
     health_user_id: str,
     data_type: str,
     fetched_at: dt.datetime,
-    deleted_at: dt.datetime | None = None,
 ) -> tuple[DataPointBase, list[SessionSegment]]:
     """One row for ``point``, plus its segments if it is a session.
 
@@ -131,7 +130,6 @@ def build(
         value_numeric=numeric,
         value_unit=unit,
         fetched_at=fetched_at,
-        deleted_at=deleted_at,
         **times,
     )
     segments = _segments(payload) if structure is TimeStructure.SESSION else []

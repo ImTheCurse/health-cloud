@@ -190,6 +190,37 @@ reads samples.
 Reads filter `deleted_at IS NULL`. A deletion that silently rewrites history
 would produce unreproducible models once the ML work starts.
 
+Google names the window of a deletion, not the reading, and lists only what
+remains. So the window is read again: what Google returns is stored as live, and
+a stored row it does not return is tombstoned, in the same commit. A row's
+absence counts only if the read would have returned it, so a row is tombstoned
+only when all of these hold:
+
+- the read succeeded and reached its last page; an empty answer is a valid one
+- the row lies **fully inside** the notified window. One that crosses an edge
+  stays live even if it was deleted
+- it was fetched before the read began, so a row a backfill saves meanwhile is
+  left alone
+- it has a time, or the type is read without a time filter. A daily summary has
+  only a date, and is compared on the UTC dates the window touches
+
+The read is one second wider than the window on each side
+(`DELETE_READ_MARGIN`), because Google's filter leaves out a sleep that ends
+exactly when the window does. Tombstoned heart-rate has its hourly summaries
+rebuilt. `floors` is a daily total and is recomputed instead.
+
+**A backfill does the same for sleep, without a notification.** Google can merge
+several sleeps into one and sends no deletion for those it replaced, so they
+would be counted together with the merged one. Every backfill, hourly or run by
+hand, therefore tombstones a stored sleep that ended in its window and that
+Google no longer returns. The end decides, because that is what Google filters
+sleep on. An empty answer counts here too, and a sleep Google returns again
+becomes live again.
+
+No other type is treated this way (`BACKFILL_DROPS_MISSING`): Google lists heart
+rate for only about a week, and an imported workout was never at Google, so a
+missing reading of those is not a deleted one.
+
 ### Time
 
 Two representations are stored, not three: the absolute UTC window

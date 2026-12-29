@@ -2,7 +2,9 @@
 
 import datetime as dt
 import json
-from typing import Any
+import re
+from collections.abc import Callable
+from typing import Any, ClassVar
 
 import requests
 
@@ -101,3 +103,42 @@ class FakeRepository:
     def store_access_token(self, user, token: str, expiry) -> None:
         self._access = token
         self.stored.append((token, expiry))
+
+
+class FakeGoogle:
+    """Lists the points it holds, applying the time filter as Google does.
+
+    ``points`` is what Google holds now, so removing one is deleting it there.
+    ``on_list`` runs while a read is in progress.
+    """
+
+    _FILTER = re.compile(r'\S+?\.(\S+) >= "(\S+)" AND \S+ < "(\S+)"')
+    _FIELDS: ClassVar = {
+        "interval.start_time": ("interval", "startTime"),
+        "interval.end_time": ("interval", "endTime"),
+        "sample_time.physical_time": ("sampleTime", "physicalTime"),
+    }
+
+    def __init__(self, points: list[dict] | None = None) -> None:
+        self.points = list(points or [])
+        self.on_list: Callable[[], None] = lambda: None
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.on_list()
+        if "filter" not in (params or {}):
+            return page(self.points)
+        field, start, end = self._FILTER.fullmatch(params["filter"]).groups()
+        shape, key = self._FIELDS[field]
+        return page(
+            [
+                point
+                for point in self.points
+                for payload in point.values()
+                if isinstance(payload, dict) and shape in payload
+                if _utc(start) <= _utc(payload[shape][key]) < _utc(end)
+            ]
+        )
+
+
+def _utc(moment: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(moment)

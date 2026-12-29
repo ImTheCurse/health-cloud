@@ -334,18 +334,6 @@ def test_only_sessions_produce_segments():
     assert segments == []
 
 
-def test_a_deleted_pointer_tombstones_rather_than_removing():
-    row, _ = build(
-        interval_point("steps"),
-        health_user_id=FAKE_HEALTH_USER_ID,
-        data_type="steps",
-        fetched_at=FETCHED,
-        deleted_at=FETCHED,
-    )
-
-    assert row.deleted_at == FETCHED
-
-
 # --- the fourth shape ---
 
 

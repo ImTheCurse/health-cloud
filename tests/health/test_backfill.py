@@ -16,9 +16,9 @@ class FakeFetcher:
         self.intervals: list[tuple[dt.datetime, dt.datetime]] = []
         self.passes: list[tuple[dt.datetime, dt.datetime]] = []
 
-    def fetch_interval(self, *, user, data_type, start, end):
+    def fetch_interval(self, *, user, data_type, start, end, drop_missing):
         self.intervals.append((start, end))
-        return FetchResult(data_type, 2, 1, 0)
+        return FetchResult(data_type, 2, 1, 0, removed=3 if drop_missing else 0)
 
     def backfill_window(self, *, user, data_type, start, end, on_day=None):
         self.passes.append((start, end))
@@ -55,3 +55,19 @@ def test_progress_is_reported_when_asked_for():
     backfill_type(FakeFetcher(), None, "steps", START, END, progress=lines.append)  # type: ignore[arg-type]
 
     assert lines[-1] == "  steps: 4 points, 2 segments in total"
+
+
+def test_progress_says_how_many_sleeps_were_dropped():
+    lines: list[str] = []
+
+    result = backfill_type(
+        FakeFetcher(),  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        "sleep",
+        START,
+        END,
+        progress=lines.append,
+    )
+
+    assert result.removed == 6
+    assert lines[-1] == "  sleep: 4 points, 2 segments in total, 6 deleted"

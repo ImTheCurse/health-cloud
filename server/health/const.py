@@ -1,5 +1,6 @@
 """Constants for reading measurements out of the Health API."""
 
+import datetime as dt
 from typing import Final
 
 from server.models.const import TimeStructure
@@ -153,6 +154,29 @@ LIST_UNSUPPORTED: Final[frozenset[str]] = frozenset(
         "symptoms",
     }
 )
+
+#: How much wider than the notified window a deletion's read is, on each side.
+#:
+#: A reading we hold and Google does not return is taken to be deleted, so the
+#: read must return everything in the notified window that still exists. A read of
+#: exactly that window does not: Google's filter leaves out whatever sits on its
+#: end, such as a sleep that ends when the window does, and that sleep would be
+#: tombstoned while Google still has it.
+#:
+#: Only the read is widened. What is stored or tombstoned is still decided by the
+#: notified window.
+DELETE_READ_MARGIN: Final = dt.timedelta(seconds=1)
+
+#: Types whose backfill tombstones what Google no longer returns.
+#:
+#: Google can merge several sleeps into one, or redraw one under a new id, and
+#: sends no deletion for those it replaced. Left live, they are counted as well as
+#: the sleep that replaced them.
+#:
+#: Only types Google keeps in full and filters by ``interval.end_time`` belong
+#: here. Heart rate is listed for about a week, and an imported workout was never
+#: at Google, so for those a missing reading is not a deleted one.
+BACKFILL_DROPS_MISSING: Final[frozenset[str]] = frozenset({"sleep"})
 
 #: Payload keys that identify a structure when the response is read back. These
 #: are what actually decide the table.
