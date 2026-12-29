@@ -168,7 +168,8 @@ def record_id_of(point: dict[str, Any]) -> str:
 def _derived_id(point: dict[str, Any]) -> str:
     """A digest of what identifies a measurement, when Google names none.
 
-    Uses the time window (or bare date for a daily summary) and data source.
+    Uses the time window (the local one if there is no other, or the bare date of
+    a daily summary) and data source.
     Both are stable across a re-fetch and a correction to the value, which makes
     this usable as the upsert's conflict target.
     """
@@ -182,6 +183,13 @@ def _derived_id(point: dict[str, Any]) -> str:
                 str(interval.get(START_TIME_KEY, "")),
                 str(interval.get(END_TIME_KEY, "")),
             ]
+            if not interval.get(START_TIME_KEY) and not interval.get(END_TIME_KEY):
+                # A full-day activity has only local times. Without them every
+                # day of it would share one id.
+                for key in ("civilStartTime", "civilEndTime"):
+                    local = parse_civil(interval.get(key))
+                    if local is not None:
+                        parts.append(local.isoformat())
         sample = payload.get(SAMPLE_TIME_KEY)
         if isinstance(sample, dict):
             parts.append(str(sample.get(PHYSICAL_TIME_KEY, "")))

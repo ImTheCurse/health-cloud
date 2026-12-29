@@ -410,6 +410,58 @@ def test_a_derived_id_survives_a_correction_to_the_value():
     assert record_id_of(original) == record_id_of(corrected)
 
 
+def full_day(day, minutes=30):
+    """An activity Google dates by the user's calendar alone."""
+    return {
+        "dataSource": SOURCE,
+        "activeMinutes": {
+            "interval": {
+                "civilStartTime": civil(day, 0),
+                "civilEndTime": civil(day + 1, 0),
+            },
+            "minutes": minutes,
+        },
+    }
+
+
+def test_full_day_activities_on_different_days_are_different_records():
+    """They have no exact times to tell them apart, only local ones."""
+    assert record_id_of(full_day(2)) != record_id_of(full_day(3))
+
+
+def test_correcting_a_full_day_activity_keeps_the_same_id():
+    assert record_id_of(full_day(2, 30)) == record_id_of(full_day(2, 45))
+
+
+@pytest.mark.parametrize("edge", ["civilStartTime", "civilEndTime"])
+def test_either_local_time_tells_full_day_activities_apart(edge):
+    def dated(day):
+        return {
+            "dataSource": SOURCE,
+            "activeMinutes": {"interval": {edge: civil(day, 0)}},
+        }
+
+    assert record_id_of(dated(2)) != record_id_of(dated(3))
+
+
+@pytest.mark.parametrize(
+    "exact",
+    [
+        NINE_TO_TEN,
+        {"startTime": NINE_TO_TEN["startTime"]},
+        {"endTime": NINE_TO_TEN["endTime"]},
+    ],
+    ids=["both", "start only", "end only"],
+)
+def test_a_local_time_does_not_change_the_id_of_a_reading_with_an_exact_one(exact):
+    """Such rows are already stored under an id made without it."""
+    local = {"civilStartTime": civil(2, 11), "civilEndTime": civil(2, 12)}
+
+    assert record_id_of(
+        {"dataSource": SOURCE, "steps": {"interval": exact | local}}
+    ) == record_id_of({"dataSource": SOURCE, "steps": {"interval": exact}})
+
+
 def test_a_different_window_is_a_different_record():
     assert record_id_of(live_interval_point(start_hour=9)) != record_id_of(
         live_interval_point(start_hour=11)
