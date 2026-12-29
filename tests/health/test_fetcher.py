@@ -6,6 +6,7 @@ cannot be read -- is the behaviour both inherit.
 """
 
 import datetime as dt
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,6 +19,7 @@ from server.models.datapoint import (
     UnknownDataPoint,
 )
 from server.models.user import User
+from server.rollup.hours import HourSpan
 from tests.google_data import (
     interval_point,
     live_daily_summary_point,
@@ -184,19 +186,124 @@ def test_a_session_also_writes_its_segments(captured_upserts):
     assert len(segments) == 1
 
 
-def test_a_delete_tombstones(captured_upserts):
-    rows, _ = captured_upserts
-    fetcher, _, _tokens = fetcher_over(FakeTransport([page([interval_point()])]))
+@pytest.fixture
+def tombstoning(monkeypatch):
+    """Records each request to tombstone, and answers with ``local_starts``."""
 
-    fetcher.fetch_interval(
+    recorder = SimpleNamespace(calls=[], local_starts=[])
+
+    def fake_tombstone_missing(session, **arguments):
+        recorder.calls.append((session, session.commits, arguments))
+        return recorder.local_starts
+
+    monkeypatch.setattr(
+        "server.health.fetcher.tombstone_missing", fake_tombstone_missing
+    )
+    return recorder
+
+
+def delete(transport, data_type="steps"):
+    fetcher, session, _ = fetcher_over(transport)
+    before = dt.datetime.now(dt.UTC)
+    result = fetcher.fetch_interval(
         user=a_user(),
-        data_type="steps",
-        start=dt.datetime(2026, 1, 2, tzinfo=dt.UTC),
-        end=dt.datetime(2026, 1, 3, tzinfo=dt.UTC),
+        data_type=data_type,
+        start=dt.datetime(2026, 1, 2, 9, tzinfo=dt.UTC),
+        end=dt.datetime(2026, 1, 2, 10, tzinfo=dt.UTC),
         deleted=True,
     )
+    return result, session, before
 
-    assert rows[0].deleted_at is not None
+
+def test_a_delete_compares_the_notified_window_with_what_google_returned(
+    captured_upserts, tombstoning
+):
+    rows, _ = captured_upserts
+    transport = FakeTransport([page([interval_point(record_id="kept")])])
+
+    _, session, before = delete(transport)
+
+    [(used_session, commits_so_far, arguments)] = tombstoning.calls
+    read_started_at = arguments.pop("read_started_at")
+    assert before <= read_started_at <= dt.datetime.now(dt.UTC)
+    assert arguments == {
+        "health_user_id": FAKE_HEALTH_USER_ID,
+        "data_type": "steps",
+        "window_start": dt.datetime(2026, 1, 2, 9, tzinfo=dt.UTC),
+        "window_end": dt.datetime(2026, 1, 2, 10, tzinfo=dt.UTC),
+        "returned_ids": {"kept"},
+        "include_date_only": False,
+        "read_by_end_time": False,
+    }
+    assert [row.deleted_at for row in rows] == [None]
+    # One commit, after both the writes and the tombstones.
+    assert (used_session, commits_so_far, session.commits) == (session, 0, 1)
+
+
+def test_a_delete_reads_a_second_wider_than_the_notified_window(tombstoning):
+    transport = FakeTransport([page([])])
+
+    delete(transport)
+
+    assert transport.requests[0]["params"]["filter"] == (
+        'steps.interval.start_time >= "2026-01-02T08:59:59Z" '
+        'AND steps.interval.start_time < "2026-01-02T10:00:01Z"'
+    )
+
+
+def test_an_update_reads_the_notified_window_and_tombstones_nothing(tombstoning):
+    transport = FakeTransport([page([])])
+    fetcher, _, _ = fetcher_over(transport)
+
+    [result] = fetcher.fetch_pointer(a_user(), a_pointer())
+
+    assert transport.requests[0]["params"]["filter"] == (
+        'steps.interval.start_time >= "2026-01-02T09:00:00Z" '
+        'AND steps.interval.start_time < "2026-01-02T10:00:00Z"'
+    )
+    assert tombstoning.calls == []
+    assert result.removed == 0
+    assert str(result) == "steps: 0 points, 0 segments"
+
+
+def test_a_type_google_cannot_filter_compares_dated_rows_too(tombstoning):
+    delete(FakeTransport([page([])]), "daily-resting-heart-rate")
+
+    [(_, _, arguments)] = tombstoning.calls
+    assert arguments["include_date_only"] is True
+
+
+def test_a_delete_whose_later_page_fails_tombstones_nothing(tombstoning):
+    transport = FakeTransport([page([interval_point()], "next"), FakeResponse(400, {})])
+
+    with pytest.raises(FetchError):
+        delete(transport)
+
+    assert tombstoning.calls == []
+
+
+def test_tombstoned_heart_rate_is_counted_and_its_hours_rebuilt(tombstoning):
+    tombstoning.local_starts = [
+        dt.datetime(2026, 1, 2, 13, 5),
+        None,
+        dt.datetime(2026, 1, 2, 11, 5),
+    ]
+
+    result, _, _ = delete(FakeTransport([page([])]), "heart-rate")
+
+    assert result.removed == 3
+    assert result.hours == HourSpan(
+        dt.datetime(2026, 1, 2, 11), dt.datetime(2026, 1, 2, 14)
+    )
+
+
+def test_tombstoned_rows_of_other_types_rebuild_no_hours(tombstoning):
+    tombstoning.local_starts = [dt.datetime(2026, 1, 2, 11, 5)]
+
+    result, _, _ = delete(FakeTransport([page([])]))
+
+    assert result.hours is None
+    assert str(result) == "steps: 0 points, 0 segments, 1 deleted"
 
 
 def floor_bucket(day=2, count="8"):
@@ -343,11 +450,10 @@ def weigh_in(moment: str, record_id: str) -> dict:
 
 @pytest.mark.parametrize("operation", ["UPSERT", "DELETE"])
 def test_a_weigh_in_notified_to_the_microsecond_touches_only_itself(
-    captured_upserts, operation
+    captured_upserts, tombstoning, operation
 ):
     """The filter can only ask Google for the whole second. Another reading in
-    that second is not what the notification named, so it is neither stored nor,
-    on a DELETE, tombstoned."""
+    that second is not what the notification named, so it is not stored."""
     transport = FakeTransport(
         [
             page(
@@ -367,7 +473,7 @@ def test_a_weigh_in_notified_to_the_microsecond_touches_only_itself(
     rows, _ = captured_upserts
     [row] = rows
     assert row.start_ts == dt.datetime(2026, 1, 2, 8, 48, 38, 670117, tzinfo=dt.UTC)
-    assert (row.deleted_at is not None) == (operation == "DELETE")
+    assert row.deleted_at is None
 
 
 def test_a_session_that_began_before_the_window_is_written(captured_upserts):

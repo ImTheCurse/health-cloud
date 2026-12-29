@@ -131,8 +131,9 @@ weigh-in as a window one microsecond long (`…38.670117Z` to `…38.670118Z`).
 Cutting both ends to the second gives an empty range, which Google answers with a
 400, so the filter's start is rounded down and its end up. The points that come
 back are still narrowed to the exact window, so another reading in the same
-second is neither stored nor, on a DELETE, tombstoned. Weigh-in times are
-returned to the microsecond, so the notified one always matches.
+second is not stored. Weigh-in times are returned to the microsecond, so the
+notified one always matches. A DELETE is read one second wider on each side and
+compared with what is stored; see [Deletions](data-model.md#deletions).
 
 **A point that covers a span is kept when the span overlaps the window**, not only
 when it starts inside it, so a session is never dropped for having begun before the

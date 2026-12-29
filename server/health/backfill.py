@@ -14,12 +14,19 @@ at a time would re-read every newer day for each older one. Those take one pass
 from now back to the start of the window instead, committing each day as the
 pass leaves it, so a run interrupted halfway keeps every finished day. Rerunning
 starts from "now" again and rewrites the same rows.
+
+For a type in ``BACKFILL_DROPS_MISSING``, a stored reading Google no longer
+returns is tombstoned as well.
 """
 
 import datetime as dt
 from collections.abc import Callable
 
-from server.health.const import FILTER_FIELDS, LIST_UNSUPPORTED
+from server.health.const import (
+    BACKFILL_DROPS_MISSING,
+    FILTER_FIELDS,
+    LIST_UNSUPPORTED,
+)
 from server.health.fetcher import Fetcher, FetchResult
 from server.models.user import User
 from server.webhooks.const import DATA_TYPES, SYSTEM_EVENTS
@@ -70,7 +77,7 @@ def _by_day(
     progress: Progress | None,
 ) -> FetchResult:
     """One request per day, for a type Google filters by time."""
-    written = segments = skipped = 0
+    written = segments = skipped = removed = 0
     hours = None
     # Floor rollups are civil-day aggregates. Align their windows to midnight so
     # adjacent backfill days do not fetch the same day twice.
@@ -78,20 +85,30 @@ def _by_day(
         start = dt.datetime.combine(start.date(), dt.time(), tzinfo=dt.UTC)
     for day_start, day_end in _days(start, end):
         result = fetcher.fetch_interval(
-            user=user, data_type=data_type, start=day_start, end=day_end
+            user=user,
+            data_type=data_type,
+            start=day_start,
+            end=day_end,
+            drop_missing=data_type in BACKFILL_DROPS_MISSING,
         )
         if result.unsupported:
             return result
         written += result.written
         segments += result.segments
         skipped += result.skipped
+        removed += result.removed
         if result.hours is not None:
             hours = result.hours.union(hours)
         if progress is not None:
             progress(f"  {data_type} {day_start.date()}: {result.written} points")
     if progress is not None:
-        progress(f"  {data_type}: {written} points, {segments} segments in total")
-    return FetchResult(data_type, written, segments, skipped, hours=hours)
+        progress(
+            f"  {data_type}: {written} points, {segments} segments in total"
+            + (f", {removed} deleted" if removed else "")
+        )
+    return FetchResult(
+        data_type, written, segments, skipped, hours=hours, removed=removed
+    )
 
 
 def _in_one_pass(

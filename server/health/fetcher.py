@@ -20,9 +20,16 @@ from decimal import Decimal
 from loguru import logger
 from sqlmodel import Session, select
 
+from server.db.tombstones import tombstone_missing
 from server.db.upsert import replace_segments, upsert_data_point, upsert_many
 from server.health.client import HealthDataClient, within
-from server.health.const import LIST_UNSUPPORTED, MAX_PAGES, UPSERT_BATCH_SIZE
+from server.health.const import (
+    DELETE_READ_MARGIN,
+    FILTER_FIELDS,
+    LIST_UNSUPPORTED,
+    MAX_PAGES,
+    UPSERT_BATCH_SIZE,
+)
 from server.health.credentials import AccessTokens
 from server.health.error import FetchError
 from server.health.points import build
@@ -47,16 +54,20 @@ class FetchResult:
     #: success: the notification was handled as well as it can be today, and the
     #: measurement was not collected.
     unsupported: bool = False
-    #: The local hours the written rows start in, for a type the hourly
-    #: heart-rate summaries are built from. ``None`` for any other type, or when
-    #: nothing was written.
+    #: The local hours the written and tombstoned rows start in, for a type the
+    #: hourly heart-rate summaries are built from. ``None`` for any other type,
+    #: or when no row changed.
     hours: HourSpan | None = None
+    #: Rows tombstoned because Google no longer returns them.
+    removed: int = 0
 
     def __str__(self) -> str:
         if self.unsupported:
             return f"{self.data_type}: not readable with list, nothing collected"
-        return f"{self.data_type}: {self.written} points, {self.segments} segments" + (
-            f", {self.skipped} outside the window" if self.skipped else ""
+        return (
+            f"{self.data_type}: {self.written} points, {self.segments} segments"
+            + (f", {self.skipped} outside the window" if self.skipped else "")
+            + (f", {self.removed} deleted" if self.removed else "")
         )
 
 
@@ -85,13 +96,19 @@ class Fetcher:
         start: dt.datetime,
         end: dt.datetime,
         deleted: bool = False,
+        drop_missing: bool = False,
     ) -> FetchResult:
         """Fetch ``data_type`` over ``[start, end)`` for ``user`` and store it.
 
         Args:
-            deleted: the notification was an ``operation: DELETE``, so rows are
-                tombstoned rather than removed. A deletion that rewrote history
-                would make anything trained on this data unreproducible.
+            deleted: the notification was an ``operation: DELETE``. Google
+                returns what remains, so that is stored as live and the rows it
+                no longer returns are tombstoned. Tombstoned rather than removed:
+                a deletion that rewrote history would make anything trained on
+                this data unreproducible.
+            drop_missing: tombstone the rows that ended in the window and that
+                Google no longer returns, without having been told of a deletion.
+                Only for a type in ``BACKFILL_DROPS_MISSING``.
 
         Raises:
             TokenExpiredError: only re-consent will fix it; not worth a retry.
@@ -114,9 +131,14 @@ class Fetcher:
             )
             return FetchResult(data_type, 0, 0, 0, unsupported=True)
 
+        read_start, read_end = start, end
+        if deleted:
+            read_start -= DELETE_READ_MARGIN
+            read_end += DELETE_READ_MARGIN
+
         token = self._tokens.for_user(user)
         points = self._client.list_data_points(
-            access_token=token, data_type=data_type, start=start, end=end
+            access_token=token, data_type=data_type, start=read_start, end=read_end
         )
         result = self._store(
             points,
@@ -125,6 +147,7 @@ class Fetcher:
             start=start,
             end=end,
             deleted=deleted,
+            drop_missing=drop_missing,
         )
         logger.info(
             "fetched {} over {} to {} for user {}",
@@ -193,6 +216,7 @@ class Fetcher:
         start: dt.datetime,
         end: dt.datetime,
         deleted: bool = False,
+        drop_missing: bool = False,
         on_day: Callable[[dt.date, int], None] | None = None,
     ) -> FetchResult:
         """Write the points that fall in the window.
@@ -200,11 +224,16 @@ class Fetcher:
         Without ``on_day``, everything commits once at the end, so a partially
         fetched notification is not half visible. With it, each day commits when
         the next point belongs to a different day, and once more at the end.
-        """
-        fetched_at = dt.datetime.now(dt.UTC)
-        tombstone = fetched_at if deleted else None
 
-        written = segments_written = skipped = 0
+        With ``deleted`` or ``drop_missing``, the stored rows in the window that
+        ``points`` does not include are tombstoned in the same commit. ``points`` raises if any page
+        cannot be read, so an incomplete answer never gets that far.
+        """
+        # Taken before the first page is asked for, since ``points`` is lazy.
+        fetched_at = dt.datetime.now(dt.UTC)
+        returned_ids: set[str] = set()
+
+        written = segments_written = skipped = removed = 0
         first_local: dt.datetime | None = None
         last_local: dt.datetime | None = None
         pending: list[DataPointBase] = []
@@ -221,14 +250,25 @@ class Fetcher:
                 on_day(current_day, day_written)
             day_written = 0
 
+        def note_hour(local_start: dt.datetime | None) -> None:
+            nonlocal first_local, last_local
+            if data_type not in ROLLED_UP_TYPES or local_start is None:
+                return
+            if first_local is None or local_start < first_local:
+                first_local = local_start
+            if last_local is None or local_start > last_local:
+                last_local = local_start
+
         for point in points:
             row, segments = build(
                 point,
                 health_user_id=user.health_user_id,
                 data_type=data_type,
                 fetched_at=fetched_at,
-                deleted_at=tombstone,
             )
+            if deleted or drop_missing:
+                # Before narrowing: a row outside the window still exists at Google.
+                returned_ids.add(row.record_id)
             # An unfiltered type must be narrowed here rather than by Google.
             # Daily summaries carry only a civil date, not a physical timestamp.
             if not within(
@@ -237,11 +277,7 @@ class Fetcher:
                 skipped += 1
                 continue
 
-            if data_type in ROLLED_UP_TYPES and row.local_start is not None:
-                if first_local is None or row.local_start < first_local:
-                    first_local = row.local_start
-                if last_local is None or row.local_start > last_local:
-                    last_local = row.local_start
+            note_hour(row.local_start)
 
             if on_day is not None:
                 day = _day_of(row)
@@ -262,13 +298,36 @@ class Fetcher:
                 day_written += upsert_many(self._session, pending)
                 pending.clear()
 
+        if deleted or drop_missing:
+            tombstoned = tombstone_missing(
+                self._session,
+                health_user_id=user.health_user_id,
+                data_type=data_type,
+                window_start=start,
+                window_end=end,
+                returned_ids=returned_ids,
+                read_started_at=fetched_at,
+                include_date_only=data_type not in FILTER_FIELDS,
+                read_by_end_time=drop_missing,
+            )
+            removed = len(tombstoned)
+            for local_start in tombstoned:
+                note_hour(local_start)
+
         close_day()
         hours = (
             HourSpan.around(first_local, last_local)
             if first_local is not None and last_local is not None
             else None
         )
-        return FetchResult(data_type, written, segments_written, skipped, hours=hours)
+        return FetchResult(
+            data_type,
+            written,
+            segments_written,
+            skipped,
+            hours=hours,
+            removed=removed,
+        )
 
     def _fetch_floor_days(
         self, user: User, start: dt.datetime, end: dt.datetime
