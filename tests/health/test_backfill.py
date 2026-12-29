@@ -15,9 +15,12 @@ class FakeFetcher:
     def __init__(self) -> None:
         self.intervals: list[tuple[dt.datetime, dt.datetime]] = []
         self.passes: list[tuple[dt.datetime, dt.datetime]] = []
+        self.dropping: list[dt.datetime] = []
 
     def fetch_interval(self, *, user, data_type, start, end, drop_missing):
         self.intervals.append((start, end))
+        if drop_missing:
+            self.dropping.append(start)
         return FetchResult(data_type, 2, 1, 0, removed=3 if drop_missing else 0)
 
     def backfill_window(self, *, user, data_type, start, end, on_day=None):
@@ -67,7 +70,43 @@ def test_progress_says_how_many_sleeps_were_dropped():
         START,
         END,
         progress=lines.append,
+        now=END,
     )
 
     assert result.removed == 6
     assert lines[-1] == "  sleep: 4 points, 2 segments in total, 6 deleted"
+
+
+def test_missing_sleeps_are_dropped_only_from_the_last_thirty_days():
+    fetcher = FakeFetcher()
+    now = dt.datetime(2026, 11, 26, 12, tzinfo=dt.UTC)
+    limit = now - dt.timedelta(days=30)
+
+    backfill_type(
+        fetcher,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        "sleep",
+        limit - dt.timedelta(days=2),
+        limit + dt.timedelta(days=2),
+        now=now,
+    )
+
+    assert len(fetcher.intervals) == 4
+    assert fetcher.dropping == [limit, limit + dt.timedelta(days=1)]
+
+
+def test_the_limit_counts_from_the_present_by_default():
+    fetcher = FakeFetcher()
+    now = dt.datetime.now(dt.UTC)
+
+    for age in (40, 2):
+        start = now - dt.timedelta(days=age)
+        backfill_type(
+            fetcher,  # type: ignore[arg-type]
+            None,  # type: ignore[arg-type]
+            "sleep",
+            start,
+            start + dt.timedelta(days=1),
+        )
+
+    assert fetcher.dropping == [now - dt.timedelta(days=2)]

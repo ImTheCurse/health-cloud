@@ -313,9 +313,10 @@ def test_a_dated_reading_the_time_filter_cannot_return_stays_live(session):
 
 
 def backfill(session, google, data_type="sleep", window=ALL_DAY):
+    """A backfill run when its window ends, as every real one is."""
     start, end = (dt.datetime.fromisoformat(edge) for edge in window)
     return backfill_type(
-        fetcher_for(session, google), consented(), data_type, start, end
+        fetcher_for(session, google), consented(), data_type, start, end, now=end
     )
 
 
@@ -410,3 +411,22 @@ def test_a_backfill_drops_nothing_but_sleep(session, data_type, point, table):
     backfill(session, FakeGoogle([]), data_type)
 
     assert list(stored(session, table).values()) == [True]
+
+
+def test_a_long_backfill_keeps_an_old_sleep_google_no_longer_lists(session):
+    """Google lists only a few months back, so an old night it leaves out is not
+    a deleted one."""
+    old = sleep("2026-01-01T22:00:00Z", "2026-01-02T06:00:00Z")
+    recent = sleep("2026-03-20T22:00:00Z", "2026-03-21T06:00:00Z")
+    window = ("2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
+    backfill(session, FakeGoogle([old, recent]), window=window)
+
+    result = backfill(session, FakeGoogle([]), window=window)
+
+    session.expire_all()
+    rows = session.exec(select(SessionTimeInterval)).all()
+    assert {row.civil_date.month: row.deleted_at is None for row in rows} == {
+        1: True,
+        3: False,
+    }
+    assert result.removed == 1

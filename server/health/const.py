@@ -173,10 +173,17 @@ DELETE_READ_MARGIN: Final = dt.timedelta(seconds=1)
 #: sends no deletion for those it replaced. Left live, they are counted as well as
 #: the sleep that replaced them.
 #:
-#: Only types Google keeps in full and filters by ``interval.end_time`` belong
-#: here. Heart rate is listed for about a week, and an imported workout was never
-#: at Google, so for those a missing reading is not a deleted one.
+#: Only types Google filters by ``interval.end_time`` and lists for well over
+#: ``DROP_MISSING_WITHIN`` belong here. Heart rate is listed for about a week, and
+#: an imported workout was never at Google, so for those a missing reading is not
+#: a deleted one.
 BACKFILL_DROPS_MISSING: Final[frozenset[str]] = frozenset({"sleep"})
+
+#: How far back from now a backfill tombstones what Google no longer returns.
+#:
+#: Google lists roughly four months of history, so an older sleep is missing
+#: because of its age. Google replaces a sleep within hours, so a month is ample.
+DROP_MISSING_WITHIN: Final = dt.timedelta(days=30)
 
 #: Payload keys that identify a structure when the response is read back. These
 #: are what actually decide the table.
