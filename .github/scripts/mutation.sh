@@ -14,6 +14,7 @@ AREAS=(
   server.api.webhooks
   server.auth
   server.crypto
+  server.health.credentials
   server.webhooks.receiver
   server.webhooks.signature
 )

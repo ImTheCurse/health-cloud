@@ -6,10 +6,12 @@ first of the three signals the expiry alert watches for.
 """
 
 import datetime as dt
+from types import SimpleNamespace
 
 import pytest
 from google.auth.exceptions import RefreshError
 
+from server.health.const import EXPIRY_MARGIN_SECONDS
 from server.health.credentials import AccessTokens
 from server.health.error import FetchError, TokenExpiredError
 from server.models.user import User
@@ -44,9 +46,11 @@ class FakeCredentials:
         self.token = None
         self.expiry = NOW + dt.timedelta(hours=1)
         self.kwargs = kwargs
+        self.requests: list = []
         FakeCredentials.instances.append(self)
 
     def refresh(self, request):
+        self.requests.append(request)
         if FakeCredentials.next_error is not None:
             raise FakeCredentials.next_error
         self.token = FakeCredentials.next_token
@@ -78,6 +82,7 @@ def test_a_stored_token_that_is_still_good_is_reused(credentials):
 
     assert tokens_for(repository).for_user(user) == "stored-token"
     assert credentials.instances == []
+    assert repository.users == [user]
 
 
 def test_a_token_expiring_within_the_margin_is_refreshed(credentials):
@@ -88,10 +93,75 @@ def test_a_token_expiring_within_the_margin_is_refreshed(credentials):
     assert tokens_for(repository).for_user(user) == "fresh-access-token"
 
 
+@pytest.mark.parametrize(
+    ("beyond_margin", "token"),
+    [
+        (dt.timedelta(0), "fresh-access-token"),
+        (dt.timedelta(microseconds=1), "stored-token"),
+    ],
+    ids=["at the margin", "just past the margin"],
+)
+def test_the_margin_is_where_a_token_stops_being_reused(
+    credentials, monkeypatch, beyond_margin, token
+):
+    stopped = SimpleNamespace(
+        datetime=SimpleNamespace(now=lambda tz: NOW), timedelta=dt.timedelta, UTC=dt.UTC
+    )
+    user = a_user(NOW + dt.timedelta(seconds=EXPIRY_MARGIN_SECONDS) + beyond_margin)
+    monkeypatch.setattr("server.health.credentials.dt", stopped)
+
+    assert tokens_for(FakeRepository(access="stored-token")).for_user(user) == token
+
+
+@pytest.mark.parametrize(
+    ("lifetime", "token"),
+    [
+        (dt.timedelta(hours=1), "stored-token"),
+        (dt.timedelta(seconds=30), "fresh-access-token"),
+    ],
+    ids=["still good", "within the margin"],
+)
+def test_an_expiry_without_a_timezone_is_read_as_utc(credentials, lifetime, token):
+    user = a_user((NOW + lifetime).replace(tzinfo=None))
+
+    assert tokens_for(FakeRepository(access="stored-token")).for_user(user) == token
+
+
+def test_a_stored_token_with_no_known_expiry_is_refreshed(credentials):
+    repository = FakeRepository(access="stored-token")
+
+    assert tokens_for(repository).for_user(a_user(None)) == "fresh-access-token"
+
+
 def test_a_user_with_no_stored_token_is_refreshed(credentials):
     user = a_user(expiry=None)
 
     assert tokens_for(FakeRepository()).for_user(user) == "fresh-access-token"
+
+
+def test_a_refresh_sends_google_the_users_grant_and_the_apps_identity(credentials):
+    repository = FakeRepository(refresh="the-users-grant")
+    request = object()
+    user = a_user()
+
+    AccessTokens(
+        repository,  # type: ignore[arg-type]
+        client_id="id",
+        client_secret="secret",
+        token_uri="https://token.test",
+        refresher=lambda: request,  # type: ignore[arg-type, return-value]
+    ).for_user(user)
+
+    [made] = credentials.instances
+    assert made.kwargs == {
+        "token": None,
+        "refresh_token": "the-users-grant",
+        "token_uri": "https://token.test",
+        "client_id": "id",
+        "client_secret": "secret",
+    }
+    assert made.requests == [request]
+    assert repository.users == [user, user]
 
 
 def test_the_refreshed_token_is_stored_encrypted(credentials):

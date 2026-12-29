@@ -82,7 +82,10 @@ def page(points: list[dict], next_token: str | None = None) -> FakeResponse:
 
 
 class FakeRepository:
-    """Just enough of UserRepository for the token tests."""
+    """Just enough of UserRepository for the token tests.
+
+    ``users`` is whose tokens were read or stored, in order.
+    """
 
     def __init__(
         self,
@@ -93,14 +96,18 @@ class FakeRepository:
         self._refresh = refresh
         self._access = access
         self.stored: list[tuple[str, dt.datetime | None]] = []
+        self.users: list = []
 
     def refresh_token(self, user) -> str:
+        self.users.append(user)
         return self._refresh
 
     def access_token(self, user) -> str | None:
+        self.users.append(user)
         return self._access
 
     def store_access_token(self, user, token: str, expiry) -> None:
+        self.users.append(user)
         self._access = token
         self.stored.append((token, expiry))
 
