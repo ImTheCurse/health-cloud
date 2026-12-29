@@ -11,8 +11,11 @@ cd "$(dirname "$0")/../.."
 # survivors left; exclude a harmless one in pyproject.toml, with its reason.
 AREAS=(
   server.api.auth
+  server.api.webhooks
   server.auth
   server.crypto
+  server.webhooks.receiver
+  server.webhooks.signature
 )
 
 # CI sets the variables itself. Locally they come from .env, which mutmut's copy
