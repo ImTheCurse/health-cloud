@@ -16,7 +16,7 @@ pass leaves it, so a run interrupted halfway keeps every finished day. Rerunning
 starts from "now" again and rewrites the same rows.
 
 For a type in ``BACKFILL_DROPS_MISSING``, a stored reading Google no longer
-returns is tombstoned as well.
+returns is tombstoned as well, if it is recent enough for Google to still list.
 """
 
 import datetime as dt
@@ -24,6 +24,7 @@ from collections.abc import Callable
 
 from server.health.const import (
     BACKFILL_DROPS_MISSING,
+    DROP_MISSING_WITHIN,
     FILTER_FIELDS,
     LIST_UNSUPPORTED,
 )
@@ -57,14 +58,19 @@ def backfill_type(
     start: dt.datetime,
     end: dt.datetime,
     progress: Progress | None = None,
+    now: dt.datetime | None = None,
 ) -> FetchResult:
     """Fetch and store ``data_type`` over ``[start, end)`` for ``user``.
 
     Returns the totals, with the local hours written for a type the hourly
     heart-rate summaries are built from, so the caller can rebuild them.
+
+    ``now`` is what the age of a day is measured from, the present by default. It
+    is not ``end``: a window can lie wholly in the past.
     """
     if data_type in FILTER_FIELDS or data_type == "floors":
-        return _by_day(fetcher, user, data_type, start, end, progress)
+        oldest_dropped = (now or dt.datetime.now(dt.UTC)) - DROP_MISSING_WITHIN
+        return _by_day(fetcher, user, data_type, start, end, progress, oldest_dropped)
     return _in_one_pass(fetcher, user, data_type, start, end, progress)
 
 
@@ -75,6 +81,7 @@ def _by_day(
     start: dt.datetime,
     end: dt.datetime,
     progress: Progress | None,
+    oldest_dropped: dt.datetime,
 ) -> FetchResult:
     """One request per day, for a type Google filters by time."""
     written = segments = skipped = removed = 0
@@ -89,7 +96,9 @@ def _by_day(
             data_type=data_type,
             start=day_start,
             end=day_end,
-            drop_missing=data_type in BACKFILL_DROPS_MISSING,
+            drop_missing=(
+                data_type in BACKFILL_DROPS_MISSING and day_start >= oldest_dropped
+            ),
         )
         if result.unsupported:
             return result

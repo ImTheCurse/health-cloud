@@ -213,7 +213,10 @@ rebuilt. `floors` is a daily total and is recomputed instead.
 several sleeps into one and sends no deletion for those it replaced, so they
 would be counted together with the merged one. Every backfill, hourly or run by
 hand, therefore tombstones a stored sleep that ended in its window and that
-Google no longer returns. The end decides, because that is what Google filters
+Google no longer returns, if the sleep is from the last 30 days
+(`DROP_MISSING_WITHIN`). Google lists roughly four months of history, so an older
+sleep can be missing only because of its age; older days are fetched and nothing
+in them is tombstoned. The end decides, because that is what Google filters
 sleep on. An empty answer counts here too, and a sleep Google returns again
 becomes live again.
 
