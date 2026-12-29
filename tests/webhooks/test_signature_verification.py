@@ -45,3 +45,16 @@ def test_a_non_base64_signature_is_rejected():
 
     with pytest.raises(SignatureError, match="base64"):
         SignatureVerifier(fetch=Keyset(public_json)).verify("not base64!", NOTIFICATION)
+
+
+def test_a_signature_with_stray_characters_is_rejected_before_any_key_is_fetched():
+    """Decoding leniently would drop them and accept the signature underneath."""
+    signer, public_json = make_keypair()
+    keyset = Keyset(public_json)
+
+    with pytest.raises(SignatureError, match="base64"):
+        SignatureVerifier(fetch=keyset).verify(
+            "!" + sign(signer, NOTIFICATION), NOTIFICATION
+        )
+
+    assert keyset.fetches == 0
