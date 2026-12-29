@@ -9,10 +9,11 @@ import datetime as dt
 from types import SimpleNamespace
 
 import pytest
+from sqlmodel import Session, create_engine
 
 from server.health.client import HealthDataClient
 from server.health.error import FetchError
-from server.health.fetcher import Fetcher
+from server.health.fetcher import Fetcher, FetchResult
 from server.models.datapoint import (
     ObservationTimeInterval,
     SessionTimeInterval,
@@ -37,9 +38,11 @@ class FakeTokens:
     def __init__(self, token: str = "token") -> None:
         self._token = token
         self.calls = 0
+        self.users: list = []
 
     def for_user(self, user) -> str:
         self.calls += 1
+        self.users.append(user)
         return self._token
 
 
@@ -425,6 +428,158 @@ def test_floors_reject_a_rollup_for_a_different_day(captured_upserts):
     assert session.commits == 0
 
 
+def floor_days(intervals):
+    """Fetches the floors a pointer names, with a total of 1 for every day."""
+    days: list[dt.date] = []
+
+    class Client:
+        def daily_floor_rollup(self, *, access_token, day):
+            days.append(day)
+            midnight = {"date": {"year": day.year, "month": day.month, "day": day.day}}
+            return [{"civilStartTime": midnight, "floors": {"countSum": "1"}}]
+
+    fetcher = Fetcher(
+        Client(),  # type: ignore[arg-type]
+        FakeTokens(),  # type: ignore[arg-type]
+        RecordingSession(),  # type: ignore[arg-type]
+    )
+    results = fetcher.fetch_pointer(a_user(), a_pointer("floors", intervals=intervals))
+    return [day.day for day in days], results
+
+
+def civil_interval(start, end):
+    return {"civilIso8601TimeInterval": {"startTime": start, "endTime": end}}
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "days"),
+    [
+        ("2026-01-02T09:00:00", "2026-01-04T10:00:00", [2, 3, 4]),
+        ("2026-01-02T00:00:00", "2026-01-03T00:00:00", [2]),
+        ("2026-01-02T00:00:00", "2026-01-03T00:00:00.000001", [2, 3]),
+    ],
+    ids=["three days", "ends at midnight", "ends just after midnight"],
+)
+def test_floors_are_read_for_every_day_the_window_touches(
+    captured_upserts, start, end, days
+):
+    read, results = floor_days([civil_interval(start, end)])
+
+    assert read == days
+    assert results == [FetchResult("floors", len(days), 0, 0)]
+
+
+def test_floors_read_every_interval_of_a_pointer(captured_upserts):
+    read, _ = floor_days(
+        [
+            civil_interval("2026-01-02T09:00:00", "2026-01-02T10:00:00"),
+            civil_interval("2026-01-05T09:00:00", "2026-01-05T10:00:00"),
+        ]
+    )
+
+    assert read == [2, 5]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "days"),
+    [
+        ("2026-01-02T13:59:59Z", "2026-01-02T14:00:00Z", [1, 2, 3]),
+        ("2026-01-02T14:00:00Z", "2026-01-03T10:00:00Z", [2, 3]),
+    ],
+    ids=["just past midnight", "exactly to midnight"],
+)
+def test_floors_without_a_local_day_cover_every_day_it_could_be(
+    captured_upserts, start, end, days
+):
+    """The user's clock can be up to 14 hours either side of UTC."""
+    read, _ = floor_days([an_interval(start, end)])
+
+    assert read == days
+
+
+@pytest.mark.parametrize("edge", ["startTime", "endTime"])
+def test_half_a_local_window_for_floors_falls_back_to_utc(captured_upserts, edge):
+    interval = an_interval("2026-01-02T14:00:00Z", "2026-01-03T10:00:00Z")
+    interval["civilIso8601TimeInterval"] = {edge: "2026-01-08T09:00:00"}
+
+    read, _ = floor_days([interval])
+
+    assert read == [2, 3]
+
+
+def test_floors_refuse_an_empty_window(captured_upserts):
+    noon = "2026-01-02T12:00:00"
+
+    with pytest.raises(FetchError, match="empty or reversed"):
+        floor_days([civil_interval(noon, noon)])
+
+
+def test_a_floor_total_says_whose_it_is_and_what_it_counts(writes):
+    transport = FakeTransport([floor_response(floor_bucket())])
+    fetcher, session, tokens = fetcher_over(transport)
+    before = dt.datetime.now(dt.UTC)
+
+    fetcher.fetch_interval(
+        user=a_user(),
+        data_type="floors",
+        start=dt.datetime(2026, 1, 2, 9, tzinfo=dt.UTC),
+        end=dt.datetime(2026, 1, 2, 10, tzinfo=dt.UTC),
+    )
+
+    [row] = writes.rows
+    assert row.health_user_id == FAKE_HEALTH_USER_ID
+    assert row.data_type == "floors"
+    assert row.value == {"countSum": "8"}
+    assert row.value_unit == "count"
+    assert before <= row.fetched_at <= dt.datetime.now(dt.UTC)
+    assert writes.sessions == [session]
+    assert [user.health_user_id for user in tokens.users] == [FAKE_HEALTH_USER_ID]
+    assert transport.requests[0]["headers"]["Authorization"] == "Bearer token"
+
+
+def test_an_empty_floor_rollup_tombstones_only_that_total():
+    """The query decides which row, so it runs against a real, in-memory table."""
+    engine = create_engine("sqlite://")
+    UnknownDataPoint.__table__.create(engine)  # type: ignore[attr-defined]
+    day = "rollup:all-sources:2026-01-02"
+    stored = {
+        "stale": (FAKE_HEALTH_USER_ID, "floors", day),
+        "other user": ("9999999999999999999", "floors", day),
+        "other type": (FAKE_HEALTH_USER_ID, "other", day),
+        "other day": (FAKE_HEALTH_USER_ID, "floors", "rollup:all-sources:2026-01-01"),
+    }
+
+    with Session(engine) as session:
+        rows = {
+            name: UnknownDataPoint(
+                health_user_id=user,
+                data_type=data_type,
+                record_id=record_id,
+                raw={},
+                fetched_at=NOW,
+            )
+            for name, (user, data_type, record_id) in stored.items()
+        }
+        # The stale one last, so that finding it is not a matter of order.
+        for name in ("other user", "other type", "other day", "stale"):
+            session.add(rows[name])
+            session.commit()
+        transport = FakeTransport([FakeResponse(200, {"rollupDataPoints": []})])
+        fetcher, _, _ = fetcher_over(transport, session)
+
+        result = fetcher.fetch_interval(
+            user=a_user(),
+            data_type="floors",
+            start=dt.datetime(2026, 1, 2, tzinfo=dt.UTC),
+            end=dt.datetime(2026, 1, 3, tzinfo=dt.UTC),
+        )
+
+        deleted = [name for name, row in rows.items() if row.deleted_at is not None]
+        assert deleted == ["stale"]
+        assert rows["stale"].fetched_at == rows["stale"].deleted_at
+        assert result.written == 0
+
+
 def test_a_point_outside_the_window_is_not_written(captured_upserts):
     """Only reachable for an unseeded type, which is fetched unfiltered."""
     rows, _ = captured_upserts
@@ -610,6 +765,124 @@ def test_a_daily_summary_in_the_window_is_written(captured_upserts):
     assert rows[0].civil_date == dt.date(2026, 1, 2)
 
 
+# --- what is written, and through which session ---
+
+
+@pytest.fixture
+def writes(monkeypatch):
+    """Records each write with the database session it was made through."""
+    recorder = SimpleNamespace(rows=[], sessions=[], segments=[])
+
+    def upsert(session, point):
+        recorder.sessions.append(session)
+        recorder.rows.append(point)
+        return 100 + len(recorder.rows)
+
+    def upsert_all(session, points):
+        recorder.sessions.append(session)
+        recorder.rows.extend(points)
+        return len(points)
+
+    def replace(session, session_id, segments):
+        recorder.sessions.append(session)
+        recorder.segments.append((session_id, len(segments)))
+
+    monkeypatch.setattr("server.health.fetcher.upsert_data_point", upsert)
+    monkeypatch.setattr("server.health.fetcher.upsert_many", upsert_all)
+    monkeypatch.setattr("server.health.fetcher.replace_segments", replace)
+    return recorder
+
+
+def fetch_days(transport, data_type="steps", **options):
+    """Fetches January 1 and 2."""
+    fetcher, session, tokens = fetcher_over(transport)
+    result = fetcher.fetch_interval(
+        user=a_user(),
+        data_type=data_type,
+        start=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+        end=dt.datetime(2026, 1, 3, tzinfo=dt.UTC),
+        **options,
+    )
+    return result, session, tokens
+
+
+def test_a_row_is_stored_under_its_user_type_and_fetch_time(writes):
+    before = dt.datetime.now(dt.UTC)
+
+    fetch_days(FakeTransport([page([interval_point()])]))
+
+    [row] = writes.rows
+    assert row.health_user_id == FAKE_HEALTH_USER_ID
+    assert row.data_type == "steps"
+    assert before <= row.fetched_at <= dt.datetime.now(dt.UTC)
+
+
+def test_the_read_uses_the_token_of_the_user_it_is_for(writes):
+    transport = FakeTransport([page([])])
+
+    _, _, tokens = fetch_days(transport)
+
+    assert [user.health_user_id for user in tokens.users] == [FAKE_HEALTH_USER_ID]
+    assert transport.requests[0]["headers"]["Authorization"] == "Bearer token"
+
+
+def test_every_batch_is_counted_and_written_through_the_fetchers_session(writes):
+    points = [interval_point(record_id=str(n)) for n in range(1200)]
+
+    result, session, _ = fetch_days(FakeTransport([page(points)]))
+
+    assert result.written == 1200
+    assert len(writes.rows) == 1200
+    assert writes.sessions == [session] * 3
+
+
+def test_every_session_is_counted_and_keeps_its_own_segments(writes):
+    points = [session_point(record_id="first"), session_point(record_id="second")]
+
+    result, session, _ = fetch_days(FakeTransport([page(points)]), "sleep")
+
+    assert (result.written, result.segments) == (2, 6)
+    assert writes.segments == [(101, 3), (102, 3)]
+    assert all(used is session for used in writes.sessions)
+
+
+def test_every_point_outside_the_window_is_counted(writes):
+    points = [
+        interval_point("brand_new_type", record_id=str(n), payload_key="brand_new_type")
+        for n in range(2)
+    ]
+    fetcher, _, _ = fetcher_over(FakeTransport([page(points)]))
+
+    result = fetcher.fetch_interval(
+        user=a_user(),
+        data_type="brand_new_type",
+        start=dt.datetime(2026, 5, 1, tzinfo=dt.UTC),
+        end=dt.datetime(2026, 5, 2, tzinfo=dt.UTC),
+    )
+
+    assert result.skipped == 2
+    assert str(result) == (
+        "brand_new_type: 0 points, 0 segments, 2 outside the window"
+    )
+
+
+def test_a_type_google_cannot_list_is_reported_as_unsupported():
+    """The message is then acknowledged, since asking again cannot help."""
+    transport = FakeTransport()
+
+    result, _, tokens = fetch_days(transport, "total-calories")
+
+    assert result == FetchResult("total-calories", 0, 0, 0, unsupported=True)
+    assert (transport.requests, tokens.calls) == ([], 0)
+
+
+def test_dropping_missing_rows_compares_them_by_when_they_ended(writes, tombstoning):
+    fetch_days(FakeTransport([page([])]), "sleep", drop_missing=True)
+
+    [(_, _, arguments)] = tombstoning.calls
+    assert arguments["read_by_end_time"] is True
+
+
 # --- fetching what a pointer describes ---
 
 
@@ -688,6 +961,43 @@ def test_a_pointer_with_a_physical_interval_is_not_widened(captured_upserts):
     sent = transport.requests[0]["params"]["filter"]
     assert '>= "2026-01-02T09:00:00Z"' in sent
     assert '< "2026-01-02T10:00:00Z"' in sent
+
+
+@pytest.mark.parametrize(("operation", "calls"), [("UPSERT", 0), ("DELETE", 1)])
+def test_only_a_deletion_looks_for_deleted_rows(
+    captured_upserts, tombstoning, operation, calls
+):
+    fetcher, _, _ = fetcher_over(FakeTransport([page([])]))
+
+    fetcher.fetch_pointer(a_user(), a_pointer(operation=operation))
+
+    assert len(tombstoning.calls) == calls
+
+
+FULL_DAY = {"startTime": "2026-01-02T00:00:00", "endTime": "2026-01-03T00:00:00"}
+
+
+@pytest.mark.parametrize("edge", ["startTime", "endTime"])
+def test_half_a_physical_interval_falls_back_to_the_civil_one(captured_upserts, edge):
+    transport = FakeTransport([page([])])
+    fetcher, _, _ = fetcher_over(transport)
+    interval = {
+        "physicalTimeInterval": {edge: "2026-01-02T09:00:00Z"},
+        "civilIso8601TimeInterval": FULL_DAY,
+    }
+
+    fetcher.fetch_pointer(a_user(), a_pointer(intervals=[interval]))
+
+    assert '>= "2026-01-01T10:00:00Z"' in transport.requests[0]["params"]["filter"]
+
+
+@pytest.mark.parametrize("edge", ["startTime", "endTime"])
+def test_half_a_civil_interval_is_refused(captured_upserts, edge):
+    fetcher, _, _ = fetcher_over(FakeTransport())
+    interval = {"civilIso8601TimeInterval": {edge: FULL_DAY[edge]}}
+
+    with pytest.raises(FetchError, match="unreadable interval"):
+        fetcher.fetch_pointer(a_user(), a_pointer(intervals=[interval]))
 
 
 def test_the_token_is_fetched_once_per_interval(captured_upserts):
@@ -880,11 +1190,11 @@ def test_a_backfill_page_limit_grows_with_the_window(captured_upserts):
     would stop a long pass after about a week."""
     endless = [
         page([heart_rate_at("2026-01-03T10:00:00Z", str(n))], next_token=str(n))
-        for n in range(80)
+        for n in range(140)
     ]
     fetcher, _, _tokens = fetcher_over(FakeTransport(endless))
 
-    # Three days allow 150 pages, so 80 is fine where 50 would have raised.
+    # Three days allow 150 pages, so 140 is fine where 50 would have raised.
     backfill(fetcher)
 
 
@@ -909,8 +1219,48 @@ def test_a_backfill_of_an_unreadable_type_does_nothing(captured_upserts):
         end=dt.datetime(2026, 1, 2, tzinfo=dt.UTC),
     )
 
-    assert result.unsupported
+    assert result == FetchResult("total-calories", 0, 0, 0, unsupported=True)
     assert tokens.calls == 0
+
+
+def test_a_backfill_reads_and_stores_the_type_and_user_it_was_given(captured_upserts):
+    rows, _ = captured_upserts
+    transport = FakeTransport([page([heart_rate_at("2026-01-02T10:00:00Z", "a")])])
+    fetcher, _, tokens = fetcher_over(transport)
+
+    backfill(fetcher)
+
+    [request] = transport.requests
+    assert "/dataTypes/heart-rate/" in request["url"]
+    assert request["headers"]["Authorization"] == "Bearer token"
+    assert [user.health_user_id for user in tokens.users] == [FAKE_HEALTH_USER_ID]
+    assert [row.data_type for row in rows] == ["heart-rate"]
+
+
+def test_a_backfill_asks_for_exactly_its_window():
+    """Seen in the filter, so with a type that has one."""
+    transport = FakeTransport([page([])])
+    fetcher, _, _ = fetcher_over(transport)
+
+    fetcher.backfill_window(
+        user=a_user(),
+        data_type="steps",
+        start=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+        end=dt.datetime(2026, 1, 4, tzinfo=dt.UTC),
+    )
+
+    sent = transport.requests[0]["params"]["filter"]
+    assert '>= "2026-01-01T00:00:00Z"' in sent
+    assert '< "2026-01-04T00:00:00Z"' in sent
+
+
+def test_a_backfill_that_finds_nothing_reports_no_day(captured_upserts):
+    fetcher, _, _ = fetcher_over(FakeTransport([page([])]))
+    days: list = []
+
+    backfill(fetcher, on_day=lambda day, written: days.append(day))
+
+    assert days == []
 
 
 # --- the hours the heart-rate summaries must rebuild ---
