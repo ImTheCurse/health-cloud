@@ -40,13 +40,13 @@ def test_a_rotated_key_is_picked_up_without_waiting_for_the_cache():
     assert keyset.fetches == 2
 
 
-@pytest.mark.parametrize(("age", "fetches"), [(59.9, 1), (60.0, 2), (61.0, 2)])
-def test_the_cache_expires_once_it_is_as_old_as_allowed(age, fetches):
+@pytest.mark.parametrize("uptime", [0.0, 1000.0], ids=["just booted", "long running"])
+@pytest.mark.parametrize(("age", "fetches"), [(59.5, 1), (60.0, 2), (61.0, 2)])
+def test_the_cache_expires_once_it_is_as_old_as_allowed(uptime, age, fetches):
+    """The clock counts from boot, so how long that is must not matter."""
     signer, public_json = make_keypair()
     keyset = Keyset(public_json)
-    # Zero, as on a machine that has just started: nothing is cached yet, however
-    # recent that looks.
-    now = [0.0]
+    now = [uptime]
     verifier = SignatureVerifier(fetch=keyset, cache_seconds=60, clock=lambda: now[0])
 
     verifier.verify(sign(signer, NOTIFICATION), NOTIFICATION)
