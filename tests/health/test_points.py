@@ -161,6 +161,95 @@ def test_a_sample_puts_the_instant_at_both_ends():
     assert row.start_ts == row.end_ts == dt.datetime(2026, 1, 2, 7, 30, tzinfo=dt.UTC)
 
 
+def test_a_sample_keeps_the_local_time_at_both_ends():
+    """Taken from the offset when Google sends no local time of its own."""
+    row, _ = row_for(
+        {
+            "weight": {
+                "sampleTime": {
+                    "physicalTime": "2026-01-02T07:30:00Z",
+                    "utcOffset": "7200s",
+                }
+            }
+        },
+        "weight",
+    )
+
+    assert row.local_start == row.local_end == dt.datetime(2026, 1, 2, 9, 30)
+
+
+def civil(day, hour):
+    return {
+        "date": {"year": 2026, "month": 1, "day": day},
+        "time": {"hours": hour},
+    }
+
+
+def test_googles_own_local_time_is_preferred_for_a_sample():
+    row, _ = row_for(
+        {
+            "weight": {
+                "sampleTime": {
+                    "physicalTime": "2026-01-02T07:30:00Z",
+                    "utcOffset": "7200s",
+                    "civilTime": civil(3, 4),
+                }
+            }
+        },
+        "weight",
+    )
+
+    assert row.local_start == row.local_end == dt.datetime(2026, 1, 3, 4, 0)
+
+
+def test_the_end_of_an_interval_has_an_offset_of_its_own():
+    """It differs from the start's across a clock change or a flight."""
+    row, _ = row_for(
+        {
+            "steps": {
+                "interval": {
+                    "startTime": "2026-01-02T09:00:00Z",
+                    "startUtcOffset": "7200s",
+                    "endTime": "2026-01-02T10:00:00Z",
+                    "endUtcOffset": "10800s",
+                }
+            }
+        },
+        "steps",
+    )
+
+    assert row.local_start == dt.datetime(2026, 1, 2, 11, 0)
+    assert row.local_end == dt.datetime(2026, 1, 2, 13, 0)
+
+
+def test_googles_own_local_time_is_preferred_for_the_end_of_an_interval():
+    row, _ = row_for(
+        {
+            "steps": {
+                "interval": {
+                    "endTime": "2026-01-02T10:00:00Z",
+                    "endUtcOffset": "7200s",
+                    "civilEndTime": civil(3, 4),
+                }
+            }
+        },
+        "steps",
+    )
+
+    assert row.local_end == dt.datetime(2026, 1, 3, 4, 0)
+
+
+def test_a_point_with_only_a_local_end_is_dated_by_it():
+    point = {
+        "dataSource": {"platform": "FITBIT"},
+        "steps": {"interval": {"civilEndTime": civil(3, 4)}},
+    }
+
+    row, _ = row_for(point, "steps")
+
+    assert row.civil_date == dt.date(2026, 1, 3)
+
+
 def test_a_full_day_activity_has_no_physical_interval():
     """Which is why the UTC columns are nullable and the civil ones carry it."""
     row, _ = row_for(all_day_point(), "active_minutes")
@@ -223,8 +312,80 @@ def test_even_an_unrecognisable_point_keeps_its_payload():
     assert row.value == {"somethingNew": {"weCannotParse": True}}
 
 
+def test_a_row_says_whose_it_is_and_when_it_was_fetched():
+    row, _ = row_for(interval_point("steps"), "steps")
+
+    assert row.health_user_id == FAKE_HEALTH_USER_ID
+    assert row.data_type == "steps"
+    assert row.fetched_at == FETCHED
+
+
+def test_a_sleep_without_stages_is_still_stored_as_a_session():
+    """Only its type says so, so the type has to reach the classification."""
+    row, _ = row_for(session_point(with_stages=False), "sleep")
+
+    assert isinstance(row, SessionTimeInterval)
+
+
 def test_the_record_id_is_the_tail_of_the_resource_name():
     assert record_id_of(interval_point(record_id="abc123")) == "abc123"
+
+
+def test_a_name_that_is_only_an_id_is_the_record_id():
+    assert record_id_of({"name": "abc123", "steps": {}}) == "abc123"
+
+
+#: Its keys are out of order on purpose: the order must not change the id.
+SOURCE = {
+    "platform": "FITBIT",
+    "device": {"manufacturer": "Fitbit", "displayName": "Watch"},
+}
+NINE_TO_TEN = {
+    "startTime": "2026-01-02T09:00:00Z",
+    "endTime": "2026-01-02T10:00:00Z",
+}
+
+
+@pytest.mark.parametrize(
+    ("point", "record_id"),
+    [
+        (
+            {"dataSource": SOURCE, "steps": {"interval": NINE_TO_TEN}},
+            "d-c091e9b9175f4d5a6321f54381b530a4",
+        ),
+        (
+            {"steps": {"interval": NINE_TO_TEN}},
+            "d-6ce3af03005b067fd39ae7e86f51aae1",
+        ),
+        (
+            {"dataSource": SOURCE, "steps": {"interval": {}}},
+            "d-3b3ce37b68e475ed8338cec07e8e3c33",
+        ),
+        (
+            {
+                "dataSource": SOURCE,
+                "weight": {"sampleTime": {"physicalTime": "2026-01-02T07:30:00Z"}},
+            },
+            "d-d0681aeac5c8a99f6eb9dd2fa49e63eb",
+        ),
+        (
+            {"dataSource": SOURCE, "weight": {"sampleTime": {}}},
+            "d-008d53873d7f5e66e9e7d0fa39c1303f",
+        ),
+        (
+            {
+                "dataSource": SOURCE,
+                "dailyRestingHeartRate": {"date": {"year": 2026, "month": 1, "day": 2}},
+            },
+            "d-85e1c522652b611370059dfa243b5fd5",
+        ),
+    ],
+    ids=["interval", "no source", "no times", "sample", "no moment", "daily"],
+)
+def test_a_derived_id_never_changes(point, record_id):
+    """Rows already stored are found by it. If it came out differently, every
+    re-fetched reading would be inserted again beside the one it repeats."""
+    assert record_id_of(point) == record_id
 
 
 def test_a_real_point_has_no_name_so_the_id_is_derived():
@@ -332,6 +493,68 @@ def test_only_sessions_produce_segments():
     _, segments = row_for(interval_point("steps"), "steps")
 
     assert segments == []
+
+
+def test_a_sample_with_a_list_of_events_has_no_segments():
+    """A segment belongs to a row in the session table, and a sample has none."""
+    point = sample_point("weight")
+    point["weight"]["events"] = [{"type": "START"}]
+
+    _, segments = row_for(point, "weight")
+
+    assert segments == []
+
+
+def test_an_unreadable_part_of_a_session_does_not_hide_the_rest():
+    _, segments = row_for(
+        {
+            "exercise": {
+                "interval": NINE_TO_TEN,
+                "splits": ["unreadable", {"type": "MANUAL"}],
+                "events": [{"type": "STOP"}],
+            }
+        },
+        "exercise",
+    )
+
+    assert [(s.segment_type, s.label) for s in segments] == [
+        (SegmentType.SPLIT_SUMMARY, "MANUAL"),
+        (SegmentType.EXERCISE_EVENT, "STOP"),
+    ]
+
+
+@pytest.mark.parametrize("nested", [True, False], ids=["nested", "direct"])
+def test_a_segments_times_are_read_wherever_google_puts_them(nested):
+    times = {
+        "startTime": "2026-01-02T09:00:00Z",
+        "startUtcOffset": "7200s",
+        "endTime": "2026-01-02T09:30:00Z",
+        "endUtcOffset": "10800s",
+    }
+    split = {"interval": times} if nested else times
+    point = {"exercise": {"interval": NINE_TO_TEN, "splits": [split]}}
+
+    _, [segment] = row_for(point, "exercise")
+
+    assert segment.start_ts == dt.datetime(2026, 1, 2, 9, 0, tzinfo=dt.UTC)
+    assert segment.end_ts == dt.datetime(2026, 1, 2, 9, 30, tzinfo=dt.UTC)
+    assert segment.local_start == dt.datetime(2026, 1, 2, 11, 0)
+    assert segment.local_end == dt.datetime(2026, 1, 2, 12, 30)
+    assert segment.value == split
+
+
+def test_a_segments_label_is_text_or_nothing():
+    point = {"exercise": {"interval": NINE_TO_TEN, "events": [{"type": 7}]}}
+
+    _, [segment] = row_for(point, "exercise")
+
+    assert segment.label is None
+
+
+def test_a_segment_belongs_to_no_session_until_its_session_is_stored():
+    _, segments = row_for(session_point(), "sleep")
+
+    assert {segment.session_id for segment in segments} == {0}
 
 
 # --- the fourth shape ---
