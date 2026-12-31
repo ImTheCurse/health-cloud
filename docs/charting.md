@@ -189,6 +189,24 @@ No `group` is the home page; no `day` is today.
   from the legend.
 - **Hover:** a soft column behind the hovered time or bar, a halo behind a
   hovered dot, and a tooltip with the exact value.
+- **Zoom** (`TimeZoom.jsx`): on the chart page, dragging across a chart with the
+  mouse shows only the time between the press and the release. It works on every
+  chart with time along the bottom: lines, bars, the stacked area, the session
+  swarm, pace, floors and the recovery curve. Heatmaps, the calendar, lanes, the
+  drift curve and aerobic efficiency do not zoom.
+  - The pointer is a crosshair over the plot, where a selection can start, and
+    keeps that shape until the release.
+  - The stretch and a "Reset zoom" button sit above the plot. Dragging again goes
+    further in; the reset returns to the whole range.
+  - The reference lines, extremes and vertical axis follow the stretch. Result
+    boxes and sub-tab totals keep describing the whole range.
+  - Bars show every bucket the stretch overlaps. A stretch with fewer than two
+    points or bars is ignored.
+  - It draws the data already loaded, never finer buckets: those would read the
+    raw-sample routes. For finer detail, open the day.
+  - It affects one chart, survives a refresh, and ends when the day, span or
+    bucket size changes or the page closes. It is not in the URL.
+  - Mouse only: on a touch screen the same movement scrolls the page.
 - **Result boxes** (`Results.jsx`): a measured result printed beside a chart, such
   as a day's total or a run's averages, sits in a white box with its label, unit
   and an edge in the chart's colour for it, never in the note or a line of text.

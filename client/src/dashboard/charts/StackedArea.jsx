@@ -5,6 +5,8 @@ import { usePreview } from "../chartMode.js";
 import { formatDay, formatDayTime } from "../format.js";
 import { HOVER, nivoTheme } from "../theme.js";
 import { timeAxis } from "./axis.js";
+import TimeZoom from "./TimeZoom.jsx";
+import { enoughPoints, pointsWithin } from "./zoom.js";
 
 const MARGIN = { top: 16, right: 16, bottom: 30, left: 52 };
 
@@ -16,15 +18,26 @@ const MARGIN = { top: 16, right: 16, bottom: 30, left: 52 };
  * - `hidden`: series ids switched off in the legend.
  * - `format(value)`: a value as text, for the axis and the tooltip.
  */
-export default function StackedArea({ series, hidden, from, to, format, daily = false, onDay }) {
+export default function StackedArea(props) {
+  const { series, hidden, from, to, daily } = props;
+  const accepts = (start, end) =>
+    series.some((line) => !hidden?.has(line.id) && enoughPoints(line.points, start, end));
+  return (
+    <TimeZoom from={from} to={to} margin={MARGIN} daily={daily} accepts={accepts}>
+      {(shown) => <Areas {...props} {...shown} />}
+    </TimeZoom>
+  );
+}
+
+function Areas({ series, hidden, from, to, zoomed, format, daily = false, onDay }) {
   const data = useMemo(
     () =>
       series
         .filter((line) => !hidden?.has(line.id))
-        .map((line) => ({ id: line.label, color: line.color, data: line.points })),
-    [series, hidden],
+        .map((line) => ({ id: line.label, color: line.color, data: zoomed ? pointsWithin(line.points, from, to) : line.points })),
+    [series, hidden, zoomed, from, to],
   );
-  const axis = timeAxis(from, to, usePreview());
+  const axis = timeAxis(from, to, usePreview(), daily && zoomed);
 
   return (
     <ResponsiveLine

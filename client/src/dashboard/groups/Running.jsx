@@ -1,8 +1,6 @@
 import { useMemo } from "react";
 
 import Card from "../Card.jsx";
-import { usePreview } from "../chartMode.js";
-import { timeAxis } from "../charts/axis.js";
 import Bars from "../charts/Bars.jsx";
 import Scatter from "../charts/Scatter.jsx";
 import { REFERENCE_KEYS } from "../charts/stats.js";
@@ -91,7 +89,7 @@ function PaceTrend({ state, runs, view }) {
     [runs],
   );
   const trend = useMemo(() => rollingMean(points, TREND_WINDOW), [points]);
-  const axis = timeAxis(from, to, usePreview());
+  const time = useMemo(() => ({ from, to }), [from, to]);
   return (
     <Card
       title="Pace"
@@ -112,9 +110,8 @@ function PaceTrend({ state, runs, view }) {
         line={hidden.has("trend") ? null : trend}
         hidden={hidden}
         format={formatPace}
-        xScale={{ type: "time", format: "native", precision: "minute", min: from, max: to }}
+        time={time}
         yScale={{ type: "linear", min: "auto", max: "auto" }}
-        axisBottom={{ tickValues: axis.tickValues, format: axis.format }}
         axisLeft={{ format: formatPace }}
         tooltip={(point) => <RunTip run={point.run} pace={point.pace} />}
         onPoint={(point) => view.onDay(isoDate(point.x))}

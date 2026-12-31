@@ -118,9 +118,9 @@ function GroupPage({ state, update, setDay, openGroup }) {
   const chartMode = useMemo(
     () =>
       state.chart
-        ? { mode: "detail", chart: state.chart, onOpen: null }
-        : { mode: "preview", chart: null, onOpen: openChart },
-    [state.chart, openChart],
+        ? { mode: "detail", chart: state.chart, resolution: view.resolution, onOpen: null }
+        : { mode: "preview", chart: null, resolution: view.resolution, onOpen: openChart },
+    [state.chart, view.resolution, openChart],
   );
 
   const { Component, sections } = group;

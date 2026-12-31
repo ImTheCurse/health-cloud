@@ -5,6 +5,9 @@ import { usePreview } from "../chartMode.js";
 import { HOVER, INK, nivoTheme, PLATE, REFERENCE } from "../theme.js";
 import { ExtremeMark, ReferenceLines } from "./Reference.jsx";
 import { summarize } from "./stats.js";
+import TimeZoom from "./TimeZoom.jsx";
+import { timeAxis } from "./axis.js";
+import { enoughPoints, pointsWithin } from "./zoom.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 42, left: 52 };
 
@@ -14,9 +17,48 @@ const MARGIN = { top: 26, right: 16, bottom: 42, left: 52 };
  *
  * - `points`: `[{ x, y, color?, ... }]`; a point's own colour wins over `color`.
  * - `line`: `[{ x, y }]` drawn in ink above the dots, such as a rolling mean.
+ * - `time`: `{ from, to, daily }` for dots over time, in place of `xScale` and
+ *   `axisBottom`; dragging across them zooms in. `daily`: one dot a day.
  * - `stems`: a thin line from zero up to each dot, making a dot plot of counts.
  */
-export default function Scatter({
+export default function Scatter(props) {
+  const { points, time } = props;
+  if (!time) return <Dotted {...props} />;
+  return (
+    <TimeZoom
+      from={time.from}
+      to={time.to}
+      margin={MARGIN}
+      daily={time.daily}
+      accepts={(from, to) => enoughPoints(points, from, to)}
+    >
+      {(shown) => <DotsOverTime {...props} {...shown} />}
+    </TimeZoom>
+  );
+}
+
+function DotsOverTime({ points: allPoints, line: wholeLine, time, from, to, zoomed, ...props }) {
+  const points = useMemo(
+    () => (zoomed ? pointsWithin(allPoints, from, to) : allPoints),
+    [allPoints, zoomed, from, to],
+  );
+  const line = useMemo(
+    () => (zoomed && wholeLine ? pointsWithin(wholeLine, from, to) : wholeLine),
+    [wholeLine, zoomed, from, to],
+  );
+  const axis = timeAxis(from, to, usePreview(), time.daily && zoomed);
+  return (
+    <Dotted
+      {...props}
+      points={points}
+      line={line}
+      xScale={{ type: "time", format: "native", precision: "minute", min: from, max: to }}
+      axisBottom={{ tickValues: axis.tickValues, format: axis.format }}
+    />
+  );
+}
+
+function Dotted({
   points,
   line,
   color,
