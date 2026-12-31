@@ -424,6 +424,50 @@ code {
   min-height: 0;
 }
 
+/* A chart that zooms: the chosen stretch and its reset above the plot. */
+.time-zoom,
+.time-zoom-plot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.time-zoom-plot {
+  position: relative;
+}
+
+.time-zoom-plot > :first-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.time-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.time-zoom-ready,
+.time-zoom-ready *,
+.time-zoom-selecting,
+.time-zoom-selecting * {
+  cursor: crosshair !important;
+}
+
+.time-zoom-cover {
+  position: absolute;
+  inset: 0;
+}
+
+.time-zoom-selection {
+  position: absolute;
+  background: var(--ink-soft);
+  opacity: 0.2;
+}
+
 .card-state {
   margin: 0;
   padding: 2rem 0;
@@ -795,7 +839,9 @@ code {
 }
 
 .recovery-chart {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 140px;
 }
 

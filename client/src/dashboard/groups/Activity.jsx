@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 
 import Card from "../Card.jsx";
-import { usePreview } from "../chartMode.js";
 import Bars from "../charts/Bars.jsx";
 import DayHeatmap from "../charts/DayHeatmap.jsx";
 import Lanes from "../charts/Lanes.jsx";
@@ -10,7 +9,6 @@ import StackedArea from "../charts/StackedArea.jsx";
 import { REFERENCE_KEYS } from "../charts/stats.js";
 import StepsCalendar from "../charts/StepsCalendar.jsx";
 import TimeLine from "../charts/TimeLine.jsx";
-import { timeAxis } from "../charts/axis.js";
 import { datesBetween, isoDate, parseIsoDate } from "../dates.js";
 import { formatDay, formatMinutes, formatNumber } from "../format.js";
 import {
@@ -247,7 +245,8 @@ function RollingLine(points) {
     let path = "";
     let pen = false;
     for (const point of points) {
-      if (point.value === null) {
+      // A bar outside a zoomed chart has no place on its scale.
+      if (point.value === null || xScale(point.key) === undefined) {
         pen = false;
         continue;
       }
@@ -389,7 +388,7 @@ function FloorsCard({ state, view }) {
         .map((row) => ({ x: row.x, y: row.value, day: row.day })),
     [state.data, view.start, view.end],
   );
-  const axis = timeAxis(from, to, usePreview());
+  const time = useMemo(() => ({ from, to, daily: true }), [from, to]);
   return (
     <Card
       title="Floors"
@@ -406,9 +405,8 @@ function FloorsCard({ state, view }) {
         hidden={hidden}
         stems
         format={(value) => formatNumber(value)}
-        xScale={{ type: "time", format: "native", precision: "day", min: from, max: to }}
+        time={time}
         yScale={{ type: "linear", min: 0, max: "auto" }}
-        axisBottom={{ tickValues: axis.tickValues, format: axis.format }}
         tooltip={(point) => (
           <div className="tip">
             <strong>{formatDay(point.x)}</strong>

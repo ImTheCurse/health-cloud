@@ -7,9 +7,10 @@ import { createContext, useContext } from "react";
 /**
  * - `mode`: "preview" or "detail".
  * - `chart`: in detail, the `explain` key of the cards shown; the rest render nothing.
+ * - `resolution`: the bucket size of the view.
  * - `onOpen(key)`: in preview, opens a card's detail page.
  */
-export const ChartModeContext = createContext({ mode: "detail", chart: null, onOpen: null });
+export const ChartModeContext = createContext({ mode: "detail", chart: null, resolution: null, onOpen: null });
 
 export function useChartMode() {
   return useContext(ChartModeContext);

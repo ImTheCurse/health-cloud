@@ -8,12 +8,17 @@ import { HOVER, nivoTheme, REFERENCE, resolveColor, resolveTheme } from "../them
 import { barLabel, barTicks } from "./axis.js";
 import { ReferenceLines, Tag } from "./Reference.jsx";
 import { summarize } from "./stats.js";
+import TimeZoom from "./TimeZoom.jsx";
+import { barEnd, barsWithin, barTimeAt } from "./zoom.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 30, left: 52 };
 
 // Past this many bars SVG gets slow to hover; canvas draws them instead, without
 // the overlays.
 const CANVAS_FROM = 400;
+
+/** The gap between bars, as a share of a bar's step. */
+const paddingOf = (rows) => (rows.length > 60 ? 0.08 : 0.25);
 
 /**
  * Bars over time, single or stacked, with the dashed average, max and min of
@@ -25,8 +30,39 @@ const CANVAS_FROM = 400;
  * - `colorFor(bar)`: overrides the colour per bar, such as by sign.
  * - `layers`: extra SVG layers drawn above the bars.
  */
-export default function Bars({
-  rows,
+export default function Bars(props) {
+  const { rows, keys, hidden, spacers } = props;
+  const daily = props.daily ?? rows.every((row) => row.key.length === 10 || row.key.endsWith("T00:00"));
+  if (rows.length === 0) return <BarChart {...props} daily={daily} />;
+
+  const drawn = keys.filter((k) => !hidden?.has(k.key) && !spacers?.includes(k.key));
+  const accepts = (from, to) => {
+    const bars = barsWithin(rows, from, to);
+    return bars.length > 1 && bars.some((row) => drawn.some((k) => row[k.key]));
+  };
+  const timeAt = (fraction, { from, to }) => {
+    const bars = barsWithin(rows, from, to);
+    return barTimeAt(bars, fraction, paddingOf(bars));
+  };
+  return (
+    <TimeZoom
+      from={rows[0].x}
+      to={barEnd(rows, rows.length - 1)}
+      margin={MARGIN}
+      daily={daily}
+      accepts={accepts}
+      timeAt={timeAt}
+    >
+      {(shown) => <BarChart {...props} {...shown} daily={daily} />}
+    </TimeZoom>
+  );
+}
+
+function BarChart({
+  rows: allRows,
+  from,
+  to,
+  zoomed = false,
   keys,
   hidden,
   spacers = [],
@@ -40,16 +76,19 @@ export default function Bars({
   reverse = false,
   yFormat,
   yTicks = 4,
-  daily,
+  daily: isDaily,
   references = true,
   onDay,
 }) {
+  const rows = useMemo(
+    () => (zoomed ? barsWithin(allRows, from, to) : allRows),
+    [allRows, zoomed, from, to],
+  );
   const [hovered, setHovered] = useState(null);
   const shown = useMemo(() => keys.filter((k) => !hidden?.has(k.key)), [keys, hidden]);
   const colors = useMemo(() => Object.fromEntries(keys.map((k) => [k.key, k.color])), [keys]);
   const labels = useMemo(() => Object.fromEntries(keys.map((k) => [k.key, k.label])), [keys]);
   const rowByKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows]);
-  const isDaily = daily ?? rows.every((row) => row.key.length === 10 || row.key.endsWith("T00:00"));
 
   const formatValue = format ?? ((value) => `${formatNumber(value, digits)}${unit}`);
   const formatShort = (value) => formatNumber(value, digits);
@@ -78,7 +117,6 @@ export default function Bars({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [canvas, dark],
   );
-  const padding = rows.length > 60 ? 0.08 : 0.25;
 
   const layers = useMemo(() => {
     if (canvas) return undefined;
@@ -95,7 +133,7 @@ export default function Bars({
       indexBy="key"
       theme={theme}
       margin={MARGIN}
-      padding={padding}
+      padding={paddingOf(rows)}
       innerPadding={shown.length > 1 && rows.length <= 60 ? 1 : 0}
       groupMode="stacked"
       valueScale={{ type: "linear", min: minValue, max: maxValue, reverse }}

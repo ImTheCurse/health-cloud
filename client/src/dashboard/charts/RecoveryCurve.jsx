@@ -3,12 +3,29 @@ import { useMemo } from "react";
 
 import { formatNumber } from "../format.js";
 import { INK_SOFT, nivoTheme } from "../theme.js";
+import TimeZoom from "./TimeZoom.jsx";
+import { enoughPoints, pointsWithin } from "./zoom.js";
 
 const MARGIN = { top: 26, right: 28, bottom: 30, left: 48 };
-const TICKS = [-60, 0, 60, 120, 180];
+const START = -60;
+const END = 180;
+// Seconds between labels, widest first.
+const TICK_STEPS = [60, 30, 15, 10, 5, 1];
+const MIN_TICKS = 3;
+
+/** Labels on whole steps from the stop, at the widest step that gives a few. */
+function ticksBetween(from, to) {
+  let ticks = [];
+  for (const step of TICK_STEPS) {
+    ticks = [];
+    for (let tick = Math.ceil(from / step) * step; tick <= to; tick += step) ticks.push(tick);
+    if (ticks.length >= MIN_TICKS) break;
+  }
+  return ticks;
+}
 
 function formatSeconds(seconds) {
-  return seconds === 0 ? "Stop" : `${seconds > 0 ? "+" : "−"}${Math.abs(Math.round(seconds))} s`;
+  return Math.round(seconds) === 0 ? "Stop" : `${seconds > 0 ? "+" : "−"}${Math.abs(Math.round(seconds))} s`;
 }
 
 /**
@@ -18,9 +35,23 @@ function formatSeconds(seconds) {
  * `series`: `[{ id, color, points: [{ x: seconds, y: bpm }] }]`.
  */
 export default function RecoveryCurve({ series }) {
+  return (
+    <TimeZoom
+      from={START}
+      to={END}
+      margin={MARGIN}
+      accepts={(from, to) => series.some((line) => enoughPoints(line.points, from, to))}
+      format={(from, to) => `${formatSeconds(from)} – ${formatSeconds(to)}`}
+    >
+      {(shown) => <Curves series={series} {...shown} />}
+    </TimeZoom>
+  );
+}
+
+function Curves({ series, from, to }) {
   const data = useMemo(
-    () => series.map((line) => ({ id: line.id, color: line.color, data: line.points })),
-    [series],
+    () => series.map((line) => ({ id: line.id, color: line.color, data: pointsWithin(line.points, from, to) })),
+    [series, from, to],
   );
   return (
     <ResponsiveLine
@@ -28,7 +59,7 @@ export default function RecoveryCurve({ series }) {
       theme={nivoTheme}
       margin={MARGIN}
       colors={(line) => line.color}
-      xScale={{ type: "linear", min: TICKS[0], max: TICKS.at(-1) }}
+      xScale={{ type: "linear", min: from, max: to }}
       yScale={{ type: "linear", min: "auto", max: "auto" }}
       curve="monotoneX"
       lineWidth={2.25}
@@ -36,7 +67,7 @@ export default function RecoveryCurve({ series }) {
       enableGridX={false}
       gridYValues={4}
       axisLeft={{ tickSize: 0, tickPadding: 6, tickValues: 4 }}
-      axisBottom={{ tickSize: 4, tickPadding: 4, tickValues: TICKS, format: formatSeconds }}
+      axisBottom={{ tickSize: 4, tickPadding: 4, tickValues: ticksBetween(from, to), format: formatSeconds }}
       layers={["grid", Marks, "axes", "lines", "crosshair", "mesh"]}
       useMesh
       tooltip={({ point }) => (
@@ -61,10 +92,10 @@ const MARKS = [
   { at: 120, label: "HRR120" },
 ];
 
-function Marks({ xScale, innerHeight }) {
+function Marks({ xScale, innerWidth, innerHeight }) {
   return (
     <g pointerEvents="none">
-      {MARKS.map(({ at, label }) => (
+      {MARKS.filter(({ at }) => xScale(at) >= 0 && xScale(at) <= innerWidth).map(({ at, label }) => (
         <g key={at} transform={`translate(${xScale(at)},0)`}>
           <line y2={innerHeight} stroke={INK_SOFT} strokeWidth={1} strokeDasharray="4 4" />
           <text y={-8} textAnchor="middle" fontSize={11} fontWeight={600} fill={INK_SOFT}>

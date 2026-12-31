@@ -8,6 +8,8 @@ import { HOVER, INK_SOFT, nivoTheme, PERSONAL_BAND, PERSONAL_TONE, PLATE, REFERE
 import { timeAxis } from "./axis.js";
 import { ExtremeMark, ReferenceLines } from "./Reference.jsx";
 import { summarize } from "./stats.js";
+import TimeZoom from "./TimeZoom.jsx";
+import { enoughPoints, pointsWithin, stepsWithin } from "./zoom.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 30, left: 48 };
 
@@ -24,13 +26,30 @@ const MARGIN = { top: 26, right: 16, bottom: 30, left: 48 };
  *   its meaning in the tooltip. Switched off with the legend id "personal".
  * - `onDay(iso)`: called with the date clicked.
  */
-export default function TimeLine({
-  series,
+export default function TimeLine(props) {
+  const { series, hidden, stepColors, from, to, daily } = props;
+  // A step line always has a level to show, however short the stretch.
+  const accepts = (start, end) =>
+    series.some(
+      (line) =>
+        !hidden?.has(line.id) &&
+        (stepColors ? stepsWithin(line.points, start, end).length > 1 : enoughPoints(line.points, start, end)),
+    );
+  return (
+    <TimeZoom from={from} to={to} margin={MARGIN} daily={daily} accepts={accepts}>
+      {(shown) => <Lines {...props} {...shown} />}
+    </TimeZoom>
+  );
+}
+
+function Lines({
+  series: allSeries,
   hidden,
   bands,
   stepColors,
   from,
   to,
+  zoomed,
   digits = 0,
   unit = "",
   curve = "monotoneX",
@@ -44,6 +63,11 @@ export default function TimeLine({
   personal,
   onDay,
 }) {
+  const series = useMemo(() => {
+    if (!zoomed) return allSeries;
+    const within = stepColors ? stepsWithin : pointsWithin;
+    return allSeries.map((line) => ({ ...line, points: within(line.points, from, to) }));
+  }, [allSeries, zoomed, stepColors, from, to]);
   const visible = useMemo(() => series.filter((line) => !hidden?.has(line.id)), [series, hidden]);
   const data = useMemo(
     () => visible.map((line) => ({ id: line.label, color: line.color, data: line.points })),
@@ -88,13 +112,16 @@ export default function TimeLine({
   const [scaleMin, scaleMax] = useMemo(() => {
     if (!ranges || !primary || yMin !== "auto" || yMax !== "auto") return [yMin, yMax];
     const values = visible.flatMap((line) => line.points.map((p) => p.y)).filter((y) => typeof y === "number");
-    for (const range of ranges.values()) values.push(range.low, range.high);
+    const [first, last] = [isoDate(from), isoDate(to)];
+    for (const [day, range] of ranges) {
+      if (!zoomed || (day >= first && day <= last)) values.push(range.low, range.high);
+    }
     if (!values.length) return [yMin, yMax];
     const low = Math.min(...values);
     const high = Math.max(...values);
     const pad = (high - low || 1) * 0.06;
     return [low - pad, high + pad];
-  }, [ranges, primary, visible, yMin, yMax]);
+  }, [ranges, primary, visible, yMin, yMax, zoomed, from, to]);
 
   const pointCount = Math.max(0, ...visible.map((line) => line.points.length));
   const pointSize = pointCount <= 40 && !stepColors ? 7 : 0;
@@ -112,7 +139,7 @@ export default function TimeLine({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bands, stepColors, stats, extremes, hidden, primary, digits, unit, ranges, outside]);
 
-  const axis = timeAxis(from, to, preview);
+  const axis = timeAxis(from, to, preview, daily && zoomed);
 
   return (
     <ResponsiveLine
